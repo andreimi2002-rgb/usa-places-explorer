@@ -1,0 +1,360 @@
+{
+  "source": {
+    "note": "Original game content for America 360: Life. Dollar amounts are 2026 dollars (the game scales them with inflation) and are game estimates. Placeholders: {first} {city} {mother} {father} {sibling} {employer} {job} {car} {college} {university}. Outcomes: the first outcome whose chance (p + (stat - 50)/200) succeeds is used; an outcome without p always applies. Events with weight 0 only happen when scheduled by another event."
+  },
+  "events": [
+    {
+      "id": "found-wallet", "title": "A wallet in the Publix parking lot", "weight": 3, "cooldown": 10,
+      "text": "Next to your cart there's a wallet with a driver's license and $300 in cash.",
+      "choices": [
+        { "label": "Return it to the owner", "outcomes": [
+          { "p": 0.4, "text": "The owner, a retired teacher, insists you keep $50 as a thank-you.", "effects": { "cash": 50, "stats": { "charisma": 2, "mood": 4 } } },
+          { "text": "The owner thanks you and posts about it on Nextdoor. You feel good.", "effects": { "stats": { "charisma": 2, "mood": 3 } } } ] },
+        { "label": "Keep the cash, drop the wallet in a mailbox", "outcomes": [
+          { "p": 0.12, "text": "A security camera caught you. Petit theft charge, a fine and court costs.", "effects": { "cash": -650, "record": "arrest", "stats": { "mood": -10 } } },
+          { "text": "Nobody ever knows. $300 richer, and it bugs you a little.", "effects": { "cash": 300, "stats": { "mood": -2 } } } ] },
+        { "label": "Hand it to the customer service desk", "outcomes": [ { "text": "The store calls the owner. Easy.", "effects": { "stats": { "mood": 2 } } } ] }
+      ]
+    },
+    {
+      "id": "pills-offer", "title": "Something to take the edge off", "weight": 2, "once": true,
+      "when": { "minAge": 18, "maxAge": 40, "notFlags": ["tried-pills"] },
+      "text": "At a party, a friend of a friend offers you pills: \"Percs. Just to relax.\"",
+      "choices": [
+        { "label": "No thanks", "outcomes": [ { "text": "You pass. The party goes on.", "effects": { "stats": { "drive": 1 } } } ] },
+        { "label": "Try one", "outcomes": [
+          { "text": "It felt amazing. That's the problem.", "effects": { "flags": ["tried-pills"], "stats": { "mood": 6 }, "schedule": [{ "event": "pills-craving", "years": 1 }] } } ] },
+        { "label": "Leave and tell your friend to stay away from that guy", "outcomes": [ { "text": "Your friend rolls their eyes, but later thanks you.", "effects": { "stats": { "charisma": 1, "mood": 1 } } } ] }
+      ]
+    },
+    {
+      "id": "pills-craving", "title": "You keep thinking about those pills", "weight": 0,
+      "text": "It started as weekends. Now you're texting the same number on Tuesdays.",
+      "choices": [
+        { "label": "Stop on your own", "outcomes": [
+          { "p": 0.45, "stat": "drive", "text": "Two awful weeks, then it gets easier. You're done with it.", "effects": { "unflags": ["tried-pills"], "stats": { "vitality": -3, "drive": 3 } } },
+          { "text": "You relapse after a bad day. And again.", "effects": { "flags": ["using-pills"], "stats": { "vitality": -6, "mood": -6 }, "recurring": { "id": "pills", "label": "Pills", "amount": 3600 }, "schedule": [{ "event": "pills-rock-bottom", "years": 1 }] } } ] },
+        { "label": "Tell {mother} and ask for help", "requires": { "person": { "role": "mother", "alive": true } }, "outcomes": [
+          { "text": "{mother} drives you to an outpatient program. It's hard, and it works.", "effects": { "cash": -1500, "unflags": ["tried-pills"], "closeness": { "role": "mother", "amount": 10 }, "stats": { "mood": 2 } } } ] },
+        { "label": "Keep using, you can handle it", "outcomes": [
+          { "text": "You can't. Money disappears and so does sleep.", "effects": { "flags": ["using-pills"], "stats": { "vitality": -8, "mood": -4 }, "recurring": { "id": "pills", "label": "Pills", "amount": 3600 }, "schedule": [{ "event": "pills-rock-bottom", "years": 1 }] } } ] }
+      ]
+    },
+    {
+      "id": "pills-rock-bottom", "title": "Rock bottom", "weight": 0, "when": { "flags": ["using-pills"] },
+      "text": "You woke up in the ER. A friend found you and called 911; the paramedics used Narcan.",
+      "choices": [
+        { "label": "Go to a 30-day residential rehab", "outcomes": [
+          { "text": "Thirty days, then meetings. You're clean, and you mean it this time.", "effects": { "cash": -6000, "unflags": ["using-pills", "tried-pills"], "stopRecurring": "pills", "stats": { "vitality": 8, "mood": 4 }, "flags": ["in-recovery"] } } ] },
+        { "label": "Try a state-funded outpatient program", "outcomes": [
+          { "p": 0.55, "stat": "drive", "text": "Daily methadone, weekly counseling. Slowly, you get your life back.", "effects": { "cash": -800, "unflags": ["using-pills", "tried-pills"], "stopRecurring": "pills", "stats": { "vitality": 5 }, "flags": ["in-recovery"] } },
+          { "text": "You drop out after a month.", "effects": { "cash": -800, "stats": { "mood": -8 }, "schedule": [{ "event": "pills-rock-bottom", "years": 2 }] } } ] },
+        { "label": "Refuse treatment", "outcomes": [
+          { "text": "You sign yourself out against medical advice.", "effects": { "cash": -3000, "stats": { "vitality": -10, "mood": -10 }, "schedule": [{ "event": "pills-rock-bottom", "years": 2 }] } } ] }
+      ]
+    },
+    {
+      "id": "hurricane-prep", "title": "A storm in the cone", "weight": 4, "cooldown": 4, "when": { "notFlags": ["storm-ready"] },
+      "text": "The National Hurricane Center's cone covers {city}. Lines at Home Depot are out the door.",
+      "choices": [
+        { "label": "Buy shutters, a generator and supplies", "cost": 1400, "outcomes": [ { "text": "It barely brushed you this time, but you're ready for the next one.", "effects": { "flags": ["storm-ready"], "stats": { "mood": 2 } } } ] },
+        { "label": "Water, batteries and canned food only", "cost": 120, "outcomes": [ { "text": "You ride it out in the hallway with a flashlight.", "effects": { "stats": { "mood": -1 } } } ] },
+        { "label": "Evacuate early to stay with family inland", "outcomes": [ { "text": "Six hours on I-75 for a trip that takes two. You're safe.", "effects": { "cash": -250, "stats": { "mood": -2, "vitality": 1 } } } ] }
+      ]
+    },
+    {
+      "id": "overtime", "title": "Overtime at {employer}", "weight": 4, "cooldown": 2, "when": { "hasJob": true },
+      "text": "Your manager asks if you can pick up extra shifts for the next three months.",
+      "choices": [
+        { "label": "Take every shift", "outcomes": [ { "text": "Exhausting, but the checks are fat.", "effects": { "cash": 2400, "stats": { "vitality": -4, "mood": -2 }, "job": "perfUp" } } ] },
+        { "label": "Take a few", "outcomes": [ { "text": "A good balance.", "effects": { "cash": 900, "stats": { "vitality": -1 } } } ] },
+        { "label": "Decline", "outcomes": [ { "text": "Your manager says \"no problem\" in a tone that says otherwise.", "effects": { "stats": { "mood": 1 } } } ] }
+      ]
+    },
+    {
+      "id": "recruiter", "title": "A recruiter on LinkedIn", "weight": 3, "cooldown": 4, "when": { "hasJob": true, "minWorkYears": 2 },
+      "text": "A competitor wants you for the same kind of role — and they're offering 12% more.",
+      "choices": [
+        { "label": "Take the offer", "outcomes": [ { "text": "New badge, new coworkers, bigger paycheck.", "effects": { "raisePct": 12, "stats": { "mood": 4 } } } ] },
+        { "label": "Use it to ask {employer} for a counteroffer", "outcomes": [
+          { "p": 0.45, "stat": "charisma", "text": "They match half of it to keep you.", "effects": { "raisePct": 6, "stats": { "mood": 3 } } },
+          { "text": "Your boss calls your bluff. Things are awkward now.", "effects": { "job": "perfDown", "stats": { "mood": -3 } } } ] },
+        { "label": "Stay put", "outcomes": [ { "text": "Loyalty has its comforts.", "effects": { "stats": { "mood": 1 } } } ] }
+      ]
+    },
+    {
+      "id": "friend-loan", "title": "A friend needs money", "weight": 3, "cooldown": 5, "when": { "minCash": 800 },
+      "text": "Your best friend's car died and they need $600 to fix it, or they lose their job.",
+      "choices": [
+        { "label": "Lend the $600", "cost": 600, "outcomes": [ { "text": "They hug you and promise to pay you back.", "effects": { "stats": { "charisma": 2 }, "schedule": [{ "event": "friend-repays", "years": 1 }] } } ] },
+        { "label": "Give $200, no strings", "cost": 200, "outcomes": [ { "text": "It's enough for a used part. They don't forget it.", "effects": { "stats": { "charisma": 2, "mood": 2 } } } ] },
+        { "label": "Say you can't", "outcomes": [ { "text": "They understand. Mostly.", "effects": { "stats": { "charisma": -1 } } } ] }
+      ]
+    },
+    {
+      "id": "friend-repays", "title": "About that $600", "weight": 0,
+      "text": "A year ago you lent your friend $600.",
+      "choices": [
+        { "label": "Bring it up", "outcomes": [
+          { "p": 0.6, "text": "They Venmo you the full $600 the same day.", "effects": { "cash": 600, "stats": { "mood": 3 } } },
+          { "text": "They get defensive. You never see that money again, and the friendship cools.", "effects": { "stats": { "mood": -4, "charisma": -1 } } } ] },
+        { "label": "Let it go", "outcomes": [ { "p": 0.35, "text": "They pay you back anyway, with a gift card on top.", "effects": { "cash": 650, "stats": { "mood": 4 } } }, { "text": "It's gone. You decide it was a gift.", "effects": { "stats": { "mood": -1 } } } ] }
+      ]
+    },
+    {
+      "id": "gator-porch", "title": "A gator on the porch", "weight": 2, "cooldown": 8,
+      "text": "A six-foot alligator is sunning itself by your front door.",
+      "choices": [
+        { "label": "Call the FWC nuisance alligator hotline", "outcomes": [ { "text": "A licensed trapper removes it within the day.", "effects": { "stats": { "mood": 1 } } } ] },
+        { "label": "Film it for TikTok from up close", "outcomes": [
+          { "p": 0.85, "text": "The video gets 40,000 views. The gator didn't care.", "effects": { "stats": { "charisma": 3, "mood": 4 } } },
+          { "text": "It lunges. A bite to the leg and a trip to the ER.", "effects": { "cash": -2500, "condition": "Sprained ankle", "stats": { "vitality": -10, "mood": -5 } } } ] },
+        { "label": "Wait for it to leave", "outcomes": [ { "text": "Three hours later it slides back into the pond.", "effects": {} } ] }
+      ]
+    },
+    {
+      "id": "mlm", "title": "\"Be your own boss\"", "weight": 2, "once": true, "when": { "maxAge": 45 },
+      "text": "An old classmate messages you about a wellness \"business opportunity\". The starter kit is $600.",
+      "choices": [
+        { "label": "Buy in", "cost": 600, "outcomes": [ { "text": "Your garage fills with essential oils.", "effects": { "flags": ["mlm"], "schedule": [{ "event": "mlm-results", "years": 1 }] } } ] },
+        { "label": "Politely decline", "outcomes": [ { "text": "They \"hope you change your mind about your future\".", "effects": {} } ] },
+        { "label": "Leave them on read", "outcomes": [ { "text": "Silence.", "effects": {} } ] }
+      ]
+    },
+    {
+      "id": "mlm-results", "title": "Your business, one year in", "weight": 0, "when": { "flags": ["mlm"] },
+      "text": "After a year of posting and parties, you count it up.",
+      "choices": [
+        { "label": "Keep going, buy the next tier", "cost": 900, "outcomes": [
+          { "p": 0.08, "stat": "charisma", "text": "You're one of the few who make it work.", "effects": { "cash": 3500, "stats": { "mood": 5 } } },
+          { "text": "More inventory, fewer friends.", "effects": { "stats": { "mood": -5, "charisma": -2 } } } ] },
+        { "label": "Quit and sell the inventory online", "outcomes": [ { "text": "You get back about $150 and a lesson.", "effects": { "cash": 150, "unflags": ["mlm"], "stats": { "smarts": 2 } } } ] }
+      ]
+    },
+    {
+      "id": "crypto-tip", "title": "A coin about to \"moon\"", "weight": 2, "cooldown": 6, "when": { "minCash": 1500 },
+      "text": "A coworker swears a new crypto coin is about to explode.",
+      "choices": [
+        { "label": "Put $1,000 in", "cost": 1000, "outcomes": [
+          { "p": 0.2, "text": "It actually triples. You sell.", "effects": { "cash": 3000, "stats": { "mood": 6 } } },
+          { "p": 0.35, "text": "It drifts down. You sell for $700.", "effects": { "cash": 700, "stats": { "mood": -2 } } },
+          { "text": "The developers vanish with the money. It's worth nothing.", "effects": { "stats": { "mood": -6 } } } ] },
+        { "label": "Pass", "outcomes": [ { "text": "You'll never know.", "effects": {} } ] }
+      ]
+    },
+    {
+      "id": "pulled-over", "title": "Blue lights on I-95", "weight": 3, "cooldown": 3, "when": { "hasCar": true },
+      "text": "A Florida Highway Patrol trooper pulls you over: 84 in a 70.",
+      "choices": [
+        { "label": "Be polite and honest", "outcomes": [
+          { "p": 0.3, "stat": "charisma", "text": "You get off with a warning.", "effects": { "stats": { "mood": 2 } } },
+          { "text": "A $204 ticket and points on your license.", "effects": { "cash": -204, "record": "ticket" } } ] },
+        { "label": "Argue that everyone was speeding", "outcomes": [ { "text": "A $204 ticket, and the trooper writes you up for an expired registration too.", "effects": { "cash": -320, "record": "ticket", "stats": { "mood": -3 } } } ] },
+        { "label": "Pay for a ticket attorney later", "outcomes": [ { "text": "The ticket is reduced to no points. The lawyer costs more than the fine.", "effects": { "cash": -350 } } ] }
+      ]
+    },
+    {
+      "id": "uninsured-driver", "title": "Hit by an uninsured driver", "weight": 2, "cooldown": 6, "when": { "hasCar": true },
+      "text": "Someone rear-ends your {car} at a red light. They have no insurance — about one in five Florida drivers don't.",
+      "choices": [
+        { "label": "Claim it on your own policy", "outcomes": [ { "text": "You pay the $500 deductible; your insurer handles the rest.", "effects": { "cash": -500, "stats": { "mood": -2 } } } ] },
+        { "label": "Sue them in small claims court", "cost": 300, "outcomes": [
+          { "p": 0.4, "stat": "smarts", "text": "You win and they pay on a payment plan.", "effects": { "cash": 1800, "stats": { "mood": 3 } } },
+          { "text": "You win a judgment they never pay.", "effects": { "cash": -500, "stats": { "mood": -4 } } } ] }
+      ]
+    },
+    {
+      "id": "shelter-dog", "title": "A dog at the county shelter", "weight": 2, "once": true, "when": { "notFlags": ["has-dog"] },
+      "text": "A one-eyed pit mix named Biscuit puts her head on your knee at the adoption event.",
+      "choices": [
+        { "label": "Adopt Biscuit", "cost": 150, "outcomes": [ { "text": "She sleeps on your feet every night.", "effects": { "flags": ["has-dog"], "recurring": { "id": "dog", "label": "Dog: food, vet, license", "amount": 1500, "stats": { "mood": 2 } }, "stats": { "mood": 8 } } } ] },
+        { "label": "Not right now", "outcomes": [ { "text": "You think about her for a week.", "effects": { "stats": { "mood": -1 } } } ] }
+      ]
+    },
+    {
+      "id": "gym-contract", "title": "The gym's annual deal", "weight": 2, "cooldown": 5, "when": { "notFlags": ["gym-member"] },
+      "text": "Planet Fitness is running a deal: a year for $15 a month plus a small annual fee.",
+      "choices": [
+        { "label": "Sign up", "outcomes": [ { "text": "You go three times a week. Mostly.", "effects": { "flags": ["gym-member"], "recurring": { "id": "gym", "label": "Gym membership", "amount": 230, "stats": { "vitality": 2 } } } } ] },
+        { "label": "Run outside instead", "outcomes": [ { "text": "Free, and very hot.", "effects": { "stats": { "vitality": 1 } } } ] }
+      ]
+    },
+    {
+      "id": "spring-break", "title": "Spring break in Panama City Beach", "weight": 3, "cooldown": 1, "when": { "minAge": 18, "maxAge": 24 },
+      "text": "Your friends rented a condo on Front Beach Road for spring break.",
+      "choices": [
+        { "label": "Go all in", "cost": 700, "outcomes": [
+          { "p": 0.06, "text": "Arrested for drinking on the beach, where alcohol is banned during March. A fine and a night in Bay County jail.", "effects": { "cash": -900, "record": "arrest", "stats": { "mood": -6 } } },
+          { "text": "A week you'll tell stories about for years.", "effects": { "stats": { "mood": 10, "charisma": 3, "vitality": -3 } } } ] },
+        { "label": "Go for two days", "cost": 250, "outcomes": [ { "text": "Sun, sand, and back before it gets messy.", "effects": { "stats": { "mood": 5 } } } ] },
+        { "label": "Stay home and work", "outcomes": [ { "text": "Your bank account thanks you.", "effects": { "cash": 300, "stats": { "mood": -2 } } } ] }
+      ]
+    },
+    {
+      "id": "theme-park-pass", "title": "Annual pass sale", "weight": 2, "cooldown": 4, "when": { "notFlags": ["annual-pass"] },
+      "text": "Florida resident annual passes for the big Orlando theme parks are on sale.",
+      "choices": [
+        { "label": "Buy the annual pass", "outcomes": [ { "text": "You go so often you know the ride operators by name.", "effects": { "flags": ["annual-pass"], "recurring": { "id": "pass", "label": "Theme park annual pass", "amount": 850, "stats": { "mood": 3 } }, "stats": { "mood": 6 } } } ] },
+        { "label": "One day only", "cost": 160, "outcomes": [ { "text": "One long, happy, overpriced day.", "effects": { "stats": { "mood": 5 } } } ] },
+        { "label": "Skip it", "outcomes": [ { "text": "The beach is free.", "effects": {} } ] }
+      ]
+    },
+    {
+      "id": "mom-surgery", "title": "{mother} needs surgery", "weight": 3, "once": true, "when": { "person": { "role": "mother", "alive": true, "minAge": 52 } },
+      "text": "{mother} needs a knee replacement. Her deductible is high and she'll need help for weeks.",
+      "choices": [
+        { "label": "Help pay and take time to care for her", "outcomes": [ { "text": "She recovers well, and you've never been closer.", "effects": { "cash": -2000, "closeness": { "role": "mother", "amount": 15 }, "personHealth": { "role": "mother", "amount": 8 }, "stats": { "mood": 2, "vitality": -2 } } } ] },
+        { "label": "Drive her to appointments", "outcomes": [ { "text": "Weeks of waiting rooms. She's grateful.", "effects": { "closeness": { "role": "mother", "amount": 8 }, "personHealth": { "role": "mother", "amount": 4 }, "job": "perfDown" } } ] },
+        { "label": "You can't right now", "outcomes": [ { "text": "{sibling} steps up. {mother} says it's fine. It isn't, quite.", "effects": { "closeness": { "role": "mother", "amount": -12 }, "stats": { "mood": -3 } } } ] }
+      ]
+    },
+    {
+      "id": "dad-business", "title": "{father}'s idea", "weight": 2, "once": true, "when": { "person": { "role": "father", "alive": true, "minAge": 45 }, "minCash": 3000 },
+      "text": "{father} wants to open a food truck and asks you to invest $3,000.",
+      "choices": [
+        { "label": "Invest", "cost": 3000, "outcomes": [
+          { "p": 0.3, "text": "The truck becomes a local favorite. He pays you back with interest.", "effects": { "cash": 4500, "closeness": { "role": "father", "amount": 12 }, "stats": { "mood": 6 } } },
+          { "text": "The truck closes after eight months. He's embarrassed.", "effects": { "closeness": { "role": "father", "amount": 6 }, "stats": { "mood": -4 } } } ] },
+        { "label": "Help him write a business plan instead", "outcomes": [ { "text": "He decides to wait a year. He appreciated the honesty.", "effects": { "closeness": { "role": "father", "amount": 5 }, "stats": { "smarts": 2 } } } ] },
+        { "label": "Say no", "outcomes": [ { "text": "\"Fine.\" He doesn't bring it up again.", "effects": { "closeness": { "role": "father", "amount": -8 } } } ] }
+      ]
+    },
+    {
+      "id": "sibling-wedding", "title": "{sibling}'s wedding in Key West", "weight": 2, "once": true, "when": { "person": { "role": "sibling", "alive": true, "minAge": 22 } },
+      "text": "{sibling} is getting married at a beach in Key West. Flights, hotel and a gift add up fast.",
+      "choices": [
+        { "label": "Go and give a toast", "cost": 1300, "outcomes": [ { "p": 0.5, "stat": "charisma", "text": "Your toast makes the whole room cry, in a good way.", "effects": { "closeness": { "role": "sibling", "amount": 15 }, "stats": { "mood": 8, "charisma": 2 } } }, { "text": "A beautiful weekend with the whole family.", "effects": { "closeness": { "role": "sibling", "amount": 10 }, "stats": { "mood": 6 } } } ] },
+        { "label": "Send a gift, skip the trip", "cost": 150, "outcomes": [ { "text": "{sibling} says they understand. They're disappointed.", "effects": { "closeness": { "role": "sibling", "amount": -6 } } } ] }
+      ]
+    },
+    {
+      "id": "toll-scam", "title": "\"SunPass: unpaid toll balance\"", "weight": 3, "cooldown": 5,
+      "text": "A text says you owe $4.15 in tolls and links to a payment page.",
+      "choices": [
+        { "label": "Pay it quickly", "outcomes": [ { "text": "It was a smishing scam. Your card is drained and your identity is for sale.", "effects": { "cash": -900, "stats": { "mood": -6 } } } ] },
+        { "label": "Check your SunPass account directly", "outcomes": [ { "text": "You owe nothing. You delete the text.", "effects": { "stats": { "smarts": 1 } } } ] },
+        { "label": "Report it to the FBI's IC3 and delete it", "outcomes": [ { "text": "Good citizen points.", "effects": { "stats": { "smarts": 1, "mood": 1 } } } ] }
+      ]
+    },
+    {
+      "id": "temp-warehouse", "title": "Temp work at the warehouse", "weight": 3, "cooldown": 2, "when": { "hasJob": false, "minAge": 18, "maxAge": 60 },
+      "text": "A staffing agency offers you peak-season shifts at a fulfillment center.",
+      "choices": [
+        { "label": "Take the shifts", "outcomes": [ { "text": "Ten-hour shifts and sore feet, but it pays.", "effects": { "cash": 4200, "stats": { "vitality": -4, "drive": 2 } } } ] },
+        { "label": "Hold out for something better", "outcomes": [ { "text": "You keep applying.", "effects": { "stats": { "mood": -1 } } } ] }
+      ]
+    },
+    {
+      "id": "storm-volunteer", "title": "After the storm", "weight": 2, "cooldown": 4, "when": { "coastal": true },
+      "text": "A storm tore through a neighborhood across town. Volunteers are clearing debris.",
+      "choices": [
+        { "label": "Spend the weekend volunteering", "outcomes": [ { "text": "You meet half your neighbors and feel useful.", "effects": { "stats": { "charisma": 3, "mood": 5, "vitality": -1 } } } ] },
+        { "label": "Donate to a local relief fund", "cost": 100, "outcomes": [ { "text": "Every bit helps.", "effects": { "stats": { "mood": 2 } } } ] },
+        { "label": "Stay home", "outcomes": [ { "text": "You watch the news and feel strange about it.", "effects": {} } ] }
+      ]
+    },
+    {
+      "id": "harassment", "title": "A problem at work", "weight": 2, "cooldown": 6, "when": { "hasJob": true },
+      "text": "A senior coworker keeps making comments about you that cross the line.",
+      "choices": [
+        { "label": "Report it to HR in writing", "outcomes": [
+          { "p": 0.55, "text": "HR investigates and the coworker is moved to another team.", "effects": { "stats": { "mood": 4, "drive": 1 } } },
+          { "text": "Nothing happens, except you get worse shifts.", "effects": { "job": "perfDown", "stats": { "mood": -6 } } } ] },
+        { "label": "Confront them directly", "outcomes": [
+          { "p": 0.5, "stat": "charisma", "text": "They back off.", "effects": { "stats": { "mood": 3 } } },
+          { "text": "It turns into a shouting match; you both get written up.", "effects": { "job": "perfDown", "stats": { "mood": -4 } } } ] },
+        { "label": "Start looking for another job", "outcomes": [ { "text": "You update your résumé that night.", "effects": { "stats": { "mood": -2 } } } ] }
+      ]
+    },
+    {
+      "id": "promotion-shift-lead", "title": "A promotion offer", "weight": 3, "cooldown": 3, "when": { "hasJob": true, "minPerformance": 62 },
+      "text": "Your manager offers you a lead role: more responsibility, longer hours, 8% more pay.",
+      "choices": [
+        { "label": "Accept", "outcomes": [ { "text": "You have keys to the building now.", "effects": { "raisePct": 8, "stats": { "drive": 2, "vitality": -2, "mood": 3 } } } ] },
+        { "label": "Decline, you like your balance", "outcomes": [ { "text": "Your manager respects it.", "effects": { "stats": { "mood": 2 } } } ] }
+      ]
+    },
+    {
+      "id": "bar-fight", "title": "Trouble at the bar", "weight": 2, "cooldown": 4, "when": { "minAge": 21, "maxAge": 45 },
+      "text": "A drunk guy at a bar shoves your friend and squares up.",
+      "choices": [
+        { "label": "Get your friend out of there", "outcomes": [ { "text": "Smart. Nobody gets hurt.", "effects": { "stats": { "smarts": 1 } } } ] },
+        { "label": "Throw the first punch", "outcomes": [
+          { "p": 0.35, "text": "Arrested for battery. A night in jail, a lawyer and a fine.", "effects": { "cash": -3500, "record": "arrest", "stats": { "mood": -10 } } },
+          { "text": "A broken hand and a bar tab you didn't drink.", "effects": { "cash": -1200, "condition": "Broken wrist", "stats": { "vitality": -6 } } } ] },
+        { "label": "Tell the bouncer", "outcomes": [ { "text": "He's thrown out. Next round's on the house.", "effects": { "stats": { "mood": 2 } } } ] }
+      ]
+    },
+    {
+      "id": "refund-advance", "title": "\"Get your refund today!\"", "weight": 2, "cooldown": 3, "when": { "hasJob": true },
+      "text": "A tax prep storefront offers to advance your refund today — for a fee.",
+      "choices": [
+        { "label": "Take the advance", "outcomes": [ { "text": "You get cash now and pay $280 in fees you didn't need to.", "effects": { "cash": -280, "stats": { "mood": 1 } } } ] },
+        { "label": "File free online and wait three weeks", "outcomes": [ { "text": "IRS Free File did it for $0.", "effects": { "stats": { "smarts": 1 } } } ] }
+      ]
+    },
+    {
+      "id": "finals-week", "title": "Finals week", "weight": 4, "cooldown": 1, "when": { "studying": true },
+      "text": "Finals are next week. Your friends are going to a concert at the amphitheater.",
+      "choices": [
+        { "label": "Study at the library", "outcomes": [ { "text": "You walk into your exams ready.", "effects": { "stats": { "smarts": 3, "mood": -1 } } } ] },
+        { "label": "Go to the concert", "cost": 90, "outcomes": [
+          { "p": 0.5, "stat": "smarts", "text": "Great show, and you still pass everything.", "effects": { "stats": { "mood": 5 } } },
+          { "text": "Great show. Bad grades.", "effects": { "stats": { "mood": 3, "smarts": -2 } } } ] }
+      ]
+    },
+    {
+      "id": "rip-current", "title": "Rip current", "weight": 2, "cooldown": 10, "when": { "coastal": true },
+      "text": "At the beach, a kid is being pulled out by a rip current. No lifeguard in sight.",
+      "choices": [
+        { "label": "Swim out with a boogie board", "outcomes": [
+          { "p": 0.65, "stat": "vitality", "text": "You swim parallel to shore and bring the kid back. The local news calls you a hero.", "effects": { "stats": { "charisma": 5, "mood": 10 } } },
+          { "text": "You both make it, barely. You swallowed half the Atlantic.", "effects": { "stats": { "vitality": -8, "mood": 3 } } } ] },
+        { "label": "Call 911 and point the kid out to swimmers", "outcomes": [ { "text": "A surfer reaches the kid. Everyone is fine.", "effects": { "stats": { "mood": 3 } } } ] }
+      ]
+    },
+    {
+      "id": "landlord-rent-hike", "title": "Lease renewal", "weight": 3, "cooldown": 2, "when": { "home": ["rent"] },
+      "text": "Your landlord's renewal letter raises your rent by 9%.",
+      "choices": [
+        { "label": "Sign it", "outcomes": [ { "text": "Annoying, but moving costs more.", "effects": { "cash": -1200, "stats": { "mood": -2 } } } ] },
+        { "label": "Negotiate", "outcomes": [
+          { "p": 0.45, "stat": "charisma", "text": "You settle at 4%.", "effects": { "cash": -500, "stats": { "mood": 2 } } },
+          { "text": "They don't budge.", "effects": { "cash": -1200, "stats": { "mood": -3 } } } ] },
+        { "label": "Move out at the end of the lease", "outcomes": [ { "text": "You pack up. You'll find something else (check the Home tab).", "effects": { "moveOut": true, "stats": { "mood": -2 } } } ] }
+      ]
+    },
+    {
+      "id": "roommate-rent", "title": "Your roommate is short on rent", "weight": 3, "cooldown": 2, "when": { "roommate": true },
+      "text": "Your roommate can't cover their half this month.",
+      "choices": [
+        { "label": "Cover them this once", "outcomes": [ { "p": 0.6, "text": "They pay you back two weeks later.", "effects": { "stats": { "charisma": 1 } } }, { "text": "They never pay you back.", "effects": { "cash": -900, "stats": { "mood": -4 } } } ] },
+        { "label": "Tell them to figure it out", "outcomes": [ { "text": "They borrow it from their parents. The apartment feels colder.", "effects": { "stats": { "mood": -1 } } } ] }
+      ]
+    },
+    {
+      "id": "sinkhole", "title": "Cracks in the walls", "weight": 1, "cooldown": 15, "when": { "home": ["rent"], "metros": ["tampa", "orlando"] },
+      "text": "Long cracks appear in your building's walls. An engineer suspects sinkhole activity — common on Florida's limestone.",
+      "choices": [
+        { "label": "Break the lease and move out", "outcomes": [ { "text": "The landlord agrees and returns your deposit.", "effects": { "moveOut": true, "stats": { "mood": -3 } } } ] },
+        { "label": "Stay and wait for the inspection", "outcomes": [ { "p": 0.8, "text": "It's settling, not a sinkhole. Phew.", "effects": { "stats": { "mood": 1 } } }, { "text": "The building is condemned. You lose furniture in the rush.", "effects": { "moveOut": true, "cash": -1500, "stats": { "mood": -8 } } } ] }
+      ]
+    },
+    {
+      "id": "jury-trial", "title": "Jury duty", "weight": 2, "cooldown": 6,
+      "text": "You're summoned to the county courthouse and picked for a week-long trial.",
+      "choices": [
+        { "label": "Serve", "outcomes": [ { "text": "Florida employers don't have to pay you for jury duty. A week of lost pay, and a fascinating case.", "effects": { "cash": -400, "stats": { "smarts": 2 } } } ] },
+        { "label": "Ask to be excused for hardship", "outcomes": [ { "p": 0.5, "text": "The judge excuses you.", "effects": {} }, { "text": "The judge says no. You serve.", "effects": { "cash": -400, "stats": { "mood": -2 } } } ] }
+      ]
+    },
+    {
+      "id": "recession-hours", "title": "Hours cut", "weight": 4, "cooldown": 3, "when": { "hasJob": true, "minUnemployment": 0.065 },
+      "text": "The economy is weak. {employer} is cutting hours and asking for volunteers to go part-time.",
+      "choices": [
+        { "label": "Volunteer for part-time to keep your job safe", "outcomes": [ { "text": "Less money, but you keep your seat.", "effects": { "cash": -2500, "job": "perfUp" } } ] },
+        { "label": "Keep your hours and hope", "outcomes": [ { "p": 0.75, "text": "You make it through.", "effects": {} }, { "text": "Your position is eliminated.", "effects": { "job": "lose", "cash": 3300, "stats": { "mood": -10 } } } ] }
+      ]
+    }
+  ]
+}

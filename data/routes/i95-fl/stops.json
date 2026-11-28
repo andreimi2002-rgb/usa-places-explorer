@@ -1,0 +1,482 @@
+{
+ "status": "draft",
+ "note": "DRAFT generated from OpenStreetMap exits and Census places. Edit freely: reorder, retitle, change exitNodes/exitRefs (must match OSM), pin or hide places by OSM id, then re-run the import.",
+ "stops": [
+  {
+   "id": "miami-exit-1b",
+   "order": 1,
+   "stage": "miami",
+   "title": "Miami (Exit 1B)",
+   "exitNodes": [
+    99053947
+   ],
+   "exitRefs": [
+    "1B"
+   ],
+   "town": "Miami"
+  },
+  {
+   "id": "miami-exit-4b",
+   "order": 2,
+   "stage": "miami",
+   "title": "Miami (Exit 4B)",
+   "exitNodes": [
+    466180323
+   ],
+   "exitRefs": [
+    "4B"
+   ],
+   "town": "Miami"
+  },
+  {
+   "id": "miami-exit-8a",
+   "order": 3,
+   "stage": "miami",
+   "title": "Miami (Exit 8A)",
+   "exitNodes": [
+    468216104
+   ],
+   "exitRefs": [
+    "8A"
+   ],
+   "town": "Miami",
+   "radiusMeters": 12000
+  },
+  {
+   "id": "hollywood-exit-21",
+   "order": 4,
+   "stage": "fort-lauderdale-boca",
+   "title": "Hollywood",
+   "exitNodes": [
+    485168801
+   ],
+   "exitRefs": [
+    "21"
+   ],
+   "town": "Hollywood"
+  },
+  {
+   "id": "fort-lauderdale-exit-29b",
+   "order": 5,
+   "stage": "fort-lauderdale-boca",
+   "title": "Fort Lauderdale (Exit 29B)",
+   "exitNodes": [
+    486501237
+   ],
+   "exitRefs": [
+    "29B"
+   ],
+   "town": "Fort Lauderdale"
+  },
+  {
+   "id": "fort-lauderdale-exit-32",
+   "order": 6,
+   "stage": "fort-lauderdale-boca",
+   "title": "Fort Lauderdale (Exit 32)",
+   "exitNodes": [
+    486619580
+   ],
+   "exitRefs": [
+    "32"
+   ],
+   "town": "Fort Lauderdale"
+  },
+  {
+   "id": "pompano-beach-exit-38",
+   "order": 7,
+   "stage": "fort-lauderdale-boca",
+   "title": "Pompano Beach",
+   "exitNodes": [
+    491532333
+   ],
+   "exitRefs": [
+    "38"
+   ],
+   "town": "Pompano Beach"
+  },
+  {
+   "id": "deerfield-beach-exit-42a",
+   "order": 8,
+   "stage": "fort-lauderdale-boca",
+   "title": "Deerfield Beach",
+   "exitNodes": [
+    492678591
+   ],
+   "exitRefs": [
+    "42A"
+   ],
+   "town": "Deerfield Beach"
+  },
+  {
+   "id": "boca-raton-exit-48a",
+   "order": 9,
+   "stage": "fort-lauderdale-boca",
+   "title": "Boca Raton",
+   "exitNodes": [
+    493510979
+   ],
+   "exitRefs": [
+    "48A"
+   ],
+   "town": "Boca Raton"
+  },
+  {
+   "id": "delray-beach-exit-52",
+   "order": 10,
+   "stage": "west-palm-jupiter",
+   "title": "Delray Beach",
+   "exitNodes": [
+    493716953
+   ],
+   "exitRefs": [
+    "52"
+   ],
+   "town": "Delray Beach"
+  },
+  {
+   "id": "boynton-beach-exit-57",
+   "order": 11,
+   "stage": "west-palm-jupiter",
+   "title": "Boynton Beach",
+   "exitNodes": [
+    493952715
+   ],
+   "exitRefs": [
+    "57"
+   ],
+   "town": "Boynton Beach"
+  },
+  {
+   "id": "west-palm-beach-exit-74",
+   "order": 12,
+   "stage": "west-palm-jupiter",
+   "title": "West Palm Beach (Exit 74)",
+   "exitNodes": [
+    495577269
+   ],
+   "exitRefs": [
+    "74"
+   ],
+   "town": "West Palm Beach"
+  },
+  {
+   "id": "west-palm-beach-exit-77",
+   "order": 13,
+   "stage": "west-palm-jupiter",
+   "title": "West Palm Beach (Exit 77)",
+   "exitNodes": [
+    496298729
+   ],
+   "exitRefs": [
+    "77"
+   ],
+   "town": "West Palm Beach",
+   "radiusMeters": 10000
+  },
+  {
+   "id": "palm-beach-gardens-exit-83",
+   "order": 14,
+   "stage": "west-palm-jupiter",
+   "title": "Palm Beach Gardens",
+   "exitNodes": [
+    496376748
+   ],
+   "exitRefs": [
+    "83"
+   ],
+   "town": "Palm Beach Gardens"
+  },
+  {
+   "id": "jupiter-exit-87a",
+   "order": 15,
+   "stage": "west-palm-jupiter",
+   "title": "Jupiter",
+   "exitNodes": [
+    500852223
+   ],
+   "exitRefs": [
+    "87A"
+   ],
+   "town": "Jupiter"
+  },
+  {
+   "id": "port-st-lucie-exit-114",
+   "order": 16,
+   "stage": "treasure-coast",
+   "title": "Port St. Lucie (Exit 114)",
+   "exitNodes": [
+    1492578364
+   ],
+   "exitRefs": [
+    "114"
+   ],
+   "town": "Port St. Lucie"
+  },
+  {
+   "id": "port-st-lucie-exit-120",
+   "order": 17,
+   "stage": "treasure-coast",
+   "title": "Port St. Lucie (Exit 120)",
+   "exitNodes": [
+    100365517
+   ],
+   "exitRefs": [
+    "120"
+   ],
+   "town": "Port St. Lucie"
+  },
+  {
+   "id": "fort-pierce-exit-129",
+   "order": 18,
+   "stage": "treasure-coast",
+   "title": "Fort Pierce",
+   "exitNodes": [
+    503976892
+   ],
+   "exitRefs": [
+    "129"
+   ],
+   "town": "Fort Pierce",
+   "radiusMeters": 8000
+  },
+  {
+   "id": "vero-beach-exit-147",
+   "order": 19,
+   "stage": "treasure-coast",
+   "title": "Vero Beach",
+   "exitNodes": [
+    507657034
+   ],
+   "exitRefs": [
+    "147"
+   ],
+   "town": "Vero Beach",
+   "radiusMeters": 12000
+  },
+  {
+   "id": "palm-bay-exit-173",
+   "order": 20,
+   "stage": "space-coast",
+   "title": "Palm Bay",
+   "exitNodes": [
+    486992713
+   ],
+   "exitRefs": [
+    "173"
+   ],
+   "town": "Palm Bay"
+  },
+  {
+   "id": "melbourne-exit-183",
+   "order": 21,
+   "stage": "space-coast",
+   "title": "Melbourne",
+   "exitNodes": [
+    486992516
+   ],
+   "exitRefs": [
+    "183"
+   ],
+   "town": "Melbourne"
+  },
+  {
+   "id": "cocoa-exit-201",
+   "order": 22,
+   "stage": "space-coast",
+   "title": "Cocoa",
+   "exitNodes": [
+    521954796
+   ],
+   "exitRefs": [
+    "201"
+   ],
+   "town": "Cocoa",
+   "radiusMeters": 6500
+  },
+  {
+   "id": "titusville-exit-215",
+   "order": 23,
+   "stage": "space-coast",
+   "title": "Titusville",
+   "exitNodes": [
+    95873348
+   ],
+   "exitRefs": [
+    "215"
+   ],
+   "town": "Titusville"
+  },
+  {
+   "id": "new-smyrna-beach-exit-249",
+   "order": 24,
+   "stage": "daytona",
+   "title": "New Smyrna Beach",
+   "exitNodes": [
+    101017725
+   ],
+   "exitRefs": [
+    "249"
+   ],
+   "town": "New Smyrna Beach"
+  },
+  {
+   "id": "port-orange-exit-256",
+   "order": 25,
+   "stage": "daytona",
+   "title": "Port Orange",
+   "exitNodes": [
+    101018122
+   ],
+   "exitRefs": [
+    "256"
+   ],
+   "town": "Port Orange"
+  },
+  {
+   "id": "daytona-beach-exit-265",
+   "order": 26,
+   "stage": "daytona",
+   "title": "Daytona Beach",
+   "exitNodes": [
+    101019201
+   ],
+   "exitRefs": [
+    "265"
+   ],
+   "town": "Daytona Beach"
+  },
+  {
+   "id": "ormond-beach-exit-273",
+   "order": 27,
+   "stage": "daytona",
+   "title": "Ormond Beach",
+   "exitNodes": [
+    101036728
+   ],
+   "exitRefs": [
+    "273"
+   ],
+   "town": "Ormond Beach"
+  },
+  {
+   "id": "palm-coast-exit-289",
+   "order": 28,
+   "stage": "st-augustine",
+   "title": "Palm Coast",
+   "exitNodes": [
+    446190896
+   ],
+   "exitRefs": [
+    "289"
+   ],
+   "town": "Palm Coast"
+  },
+  {
+   "id": "st-augustine-exit-311",
+   "order": 29,
+   "stage": "st-augustine",
+   "title": "St. Augustine (Exit 311)",
+   "exitNodes": [
+    100173530
+   ],
+   "exitRefs": [
+    "311"
+   ],
+   "town": "St. Augustine",
+   "radiusMeters": 12000
+  },
+  {
+   "id": "st-augustine-exit-318",
+   "order": 30,
+   "stage": "st-augustine",
+   "title": "St. Augustine (Exit 318)",
+   "exitNodes": [
+    100143620
+   ],
+   "exitRefs": [
+    "318"
+   ],
+   "town": "St. Augustine",
+   "radiusMeters": 12000
+  },
+  {
+   "id": "jacksonville-exit-345",
+   "order": 31,
+   "stage": "jacksonville",
+   "title": "Jacksonville (Exit 345)",
+   "exitNodes": [
+    96568342
+   ],
+   "exitRefs": [
+    "345"
+   ],
+   "town": "Jacksonville"
+  },
+  {
+   "id": "jacksonville-exit-348",
+   "order": 32,
+   "stage": "jacksonville",
+   "title": "Jacksonville (Exit 348)",
+   "exitNodes": [
+    4826380341
+   ],
+   "exitRefs": [
+    "348"
+   ],
+   "town": "Jacksonville"
+  },
+  {
+   "id": "jacksonville-exit-353c",
+   "order": 33,
+   "stage": "jacksonville",
+   "title": "Jacksonville (Exit 353C)",
+   "exitNodes": [
+    602107080
+   ],
+   "exitRefs": [
+    "353C"
+   ],
+   "town": "Jacksonville"
+  },
+  {
+   "id": "jacksonville-exit-356a",
+   "order": 34,
+   "stage": "jacksonville",
+   "title": "Jacksonville (Exit 356A)",
+   "exitNodes": [
+    1078989503
+   ],
+   "exitRefs": [
+    "356A"
+   ],
+   "town": "Jacksonville"
+  },
+  {
+   "id": "yulee-exit-373",
+   "order": 35,
+   "stage": "yulee-georgia",
+   "title": "Yulee",
+   "exitNodes": [
+    599355716
+   ],
+   "exitRefs": [
+    "373"
+   ],
+   "town": "Yulee",
+   "radiusMeters": 10500
+  },
+  {
+   "id": "st-marys-river-georgia-line",
+   "order": 36,
+   "stage": "yulee-georgia",
+   "title": "St. Marys River — Georgia line",
+   "exitNodes": [
+    599355748
+   ],
+   "exitRefs": [
+    "380"
+   ],
+   "finish": true
+  }
+ ]
+}

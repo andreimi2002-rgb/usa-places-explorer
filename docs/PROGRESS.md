@@ -167,3 +167,76 @@ Merge to production when ready, then repeat `ingest:enrich` for the next state (
 
 ### Next milestone (from session 1)
 Phase 2, step 1: TIGER/Line polygons in PostGIS → real CDP/municipality intersections, plus a manually curated county seat/website table with citations. Then the review-queue editor with authentication.
+
+## Session 5 — 2026-11-28: Road Trip America, Phases 0–2 (I-95 Florida)
+
+New direction (`Road_Trip_America_Brief_v0.1.md`, decisions D12–D13). Branch `road-trip-i95-fl`, deploy preview only.
+
+### Phase 0: audit
+- **Repository and Netlify (checked read-only, reported before any change).**
+  - The workspace pushes to `andreimi2002-rgb/usa-places-explorer`, the former American Sports Encyclopedia repo. The sports encyclopedia is preserved on `archive/american-sports-encyclopedia-2026-11-27` (verified on GitHub).
+  - Netlify project `american-sports-encyclopedia` builds from its `main`; `americaexplorer` is linked elsewhere and untouched. There is no local `.netlify` link.
+  - **Owner's decision:** stay here, on a new branch, with PR deploy previews only; nothing moved, deleted or relinked.
+- The life simulator is parked in `docs/IDEAS_LATER.md`; its code and docs are kept.
+- Decisions D12 (new direction, repo and hosting facts) and D13 (routes as data, precomputed JSON) recorded.
+
+### Tools installed
+| Tool | Version | Why |
+|---|---|---|
+| `maplibre-gl` | 6.18.0 (released 2026-11-11) | Map |
+| `osm-pbf-parser-node` | 1.1.4 (dev) | Reads the OSM extract locally |
+
+### Phase 1: data for I-95 Florida
+- **Access and terms checked first.**
+  - The public Overpass API answered with HTTP 502 and then `rate_limited`, with the notice "intended for browser-based and human-operated tools; for automated use run a local instance". So the import does **not** use Overpass.
+  - It downloads the Geofabrik Florida extract once (662 MB, OSM data as of 2026-11-27T21:21Z, MD5 verified) and reads it locally in three streaming passes (~5 min). The result is cached.
+  - OpenFreeMap terms allow live tiles with no key and require attribution (MapLibre shows it).
+- **`npm run trip:import -- --route=i95-fl`** (`scripts/road-trip/import-route.ts`, generic for any route folder) produces:
+  - **Route:** relation 14173465 "I 95 (FL) (north)" (Wikidata Q2448791), 382.9 miles, 0 gaps.
+  - **Exits:** 152 numbered exits with mile positions (1B at mile 1.3 … 380 at mile 380.4) and ramp destinations as signed in OSM.
+  - **Places:** 44,483 candidate places statewide, assigned to the nearest stop within its radius. Duplicates are removed (same name and category within 300 m); each chain is shown once. Places are linked to America 360 entity pages by Wikidata ID.
+  - **Stops:** Census town and Vintage 2025 population per stop.
+- **Draft stop list** `data/routes/i95-fl/stops.json` (status `draft`, editable): 36 stops in 9 stages, Miami Exit 1B → Yulee Exit 373 → St. Marys River (Georgia line, Exit 380).
+  - Every stop exit is an OSM `motorway_junction` with that exact `ref`; the import refuses a mismatch.
+  - Stops whose town I-95 bypasses (St. Augustine, Vero Beach, Fort Pierce, Cocoa, Yulee) get a wider radius, so they reach downtown (e.g. Castillo de San Marcos).
+- **OSM data issue found:** node 468216104 has exit ref "8А" typed with a **Cyrillic А**. It is shown as "8A" and the raw value is kept. Worth fixing in OSM.
+- **Source registry:** `osm-geofabrik-florida` (with SHA-256, version, retrieval time) and `openfreemap` upserted into `seed/curated/sources.json`; `docs/DATA_SOURCES.md` updated.
+- **Gate:** every draft exit exists in OSM with its number (tested); every place carries its OSM id (tested); re-runs are idempotent (two runs → byte-identical output, checked with md5sum).
+
+### Phase 2: playable chapter (`/trip`)
+- **`/trip`:** the chapter list.
+- **`/trip/i95-fl`:** the map, with the route, the driven part in gold and stop markers; a big "Următoarea oprire →" button; progress counters (miles, stops, stages, cities, states, travel centers); the stages with their stops.
+- **`/trip/i95-fl/<stop>`:**
+  - header: exit badge and signed destinations, town, county, state, mile;
+  - town facts: Census population with date, and a link to the America 360 place page;
+  - a map of the stop with the places colored by category;
+  - "Ce găsești aici" in 7 categories;
+  - journal ("Ce mi-a plăcut", "Vreau să văd în realitate");
+  - the stamps earned here.
+  - Stops not yet reached are locked; visited stops stay open.
+- **`/trip/passport`:** stamps (stop, stage, city, state, chapter), chapter progress, journal, JSON export/import, reset.
+- Progress is saved in localStorage (`rta-save-v1`, Zod-validated on import).
+- The UI is in Romanian (`src/features/road-trip/locale/ro.ts`), with US names and terms kept in English.
+- **Map bug found and fixed:** MapLibre 6's tile worker was not resolved by the bundler ("Worker failed to load"). The worker is now copied to `public/vendor/` before dev/build (`scripts/copy-vendor.mjs`) and set with `setWorkerUrl`. Verified in Chromium with WebGL: the map, route and places render, with no console errors.
+
+### Test results (actually run, 2026-11-28)
+| Check | Result |
+|---|---|
+| `npm run lint` | pass (0 problems; generated `public/vendor/` ignored) |
+| `npm run typecheck` | pass |
+| unit | 96 passed (9 new road-trip tests: data gate and progress/stamps), 50 skipped (DB integration) |
+| `npm run build` | pass (36 stop pages pre-rendered) |
+| E2E (desktop + iPhone 13 viewport) | 26/26 passed, including driving Miami → Jupiter (15 stops) stop by stop: real places, journal, stamps, the locked stop, progress kept after reload, and the passport |
+
+E2E screenshots of the map show it gray because the default headless browser has no WebGL. The map was verified separately with WebGL enabled.
+
+### What remains
+- **Owner review of the draft stop list** (titles, exits, which places to pin or hide).
+  - Weak stops: Port St. Lucie Exit 114 (rural, 3 places).
+  - The finish stop has 0 places, by design: it is the state line.
+- **Phase 3:**
+  - photos from Commons for featured places (entity images are already linked);
+  - richer stop facts ("known for", from Wikidata);
+  - special counters: travel-center detection is conservative, currently 0 on the first 15 stops;
+  - then the Overseas Highway as chapter 2, using the same code (a new `data/routes/` folder and an import run).
+- **Re-run the import** to refresh OSM data (Geofabrik updates daily): delete `data/raw/geofabrik/florida-latest.osm.pbf*` and run `npm run trip:import -- --route=i95-fl`.

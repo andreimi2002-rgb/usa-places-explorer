@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test.describe("America 360 smoke", () => {
@@ -211,6 +213,49 @@ test.describe("America 360 smoke", () => {
     await expect(page.getByTestId("city-option")).toHaveCount(6);
   });
 
+  test("road trip: drive Miami → Jupiter stop by stop, real places, journal, stamps; progress survives a reload", async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const stops = (JSON.parse(readFileSync(path.join(process.cwd(), "seed", "routes", "i95-fl", "stops.json"), "utf8")) as { stops: { id: string; title: string; stage: string }[] }).stops;
+    const firstThreeStages = stops.filter((s) => ["miami", "fort-lauderdale-boca", "west-palm-jupiter"].includes(s.stage));
+    await page.goto("/trip/i95-fl");
+    await page.evaluate(() => window.localStorage.clear());
+    await page.reload();
+    await expect(page.getByTestId("trip-map")).toBeVisible();
+    await expect(page.getByTestId("progress")).toContainText(`0 / ${stops.length}`);
+    await page.screenshot({ path: `test-results/screens/${info.project.name}-trip-home.png`, fullPage: true });
+
+    // a stop you have not reached is locked
+    await page.goto(`/trip/i95-fl/${stops[5]!.id}`);
+    await expect(page.getByTestId("stop-locked")).toBeVisible();
+    await page.goto("/trip/i95-fl");
+
+    await page.getByTestId("next-stop").click();
+    await expect(page).toHaveURL(new RegExp(`/trip/i95-fl/${stops[0]!.id}`));
+    await expect(page.getByTestId("stop-title")).toHaveText(stops[0]!.title);
+    await expect(page.getByTestId("stop-header")).toContainText("Exit");
+    await expect(page.getByTestId("stamps-here")).toBeVisible();
+    await expect(page.getByTestId("place-group").first()).toBeVisible();
+    await expect(page.getByTestId("trip-sources")).toContainText("OpenStreetMap");
+    await page.getByTestId("note-liked").fill("Downtown Miami from the highway");
+    await page.getByTestId("note-want").click(); // blur saves the note
+    await page.screenshot({ path: `test-results/screens/${info.project.name}-trip-stop.png`, fullPage: true });
+
+    for (const s of firstThreeStages.slice(1)) {
+      await page.getByTestId("next-stop").click();
+      await expect(page.getByTestId("stop-title")).toHaveText(s.title);
+    }
+    await page.reload();
+    await expect(page.getByTestId("stop-title")).toHaveText(firstThreeStages.at(-1)!.title);
+    await page.goto("/trip/i95-fl");
+    await expect(page.getByTestId("progress")).toContainText(`${firstThreeStages.length} / ${stops.length}`);
+    await expect(page.getByTestId("progress")).toContainText(`3 / 9`);
+    await page.screenshot({ path: `test-results/screens/${info.project.name}-trip-progress.png`, fullPage: true });
+
+    await page.goto("/trip/passport");
+    await expect(page.getByTestId("stamps").locator("li")).not.toHaveCount(0);
+    await expect(page.getByTestId("passport")).toContainText("Downtown Miami from the highway");
+  });
+
   test("unknown pages return 404", async ({ page }) => {
     const r1 = await page.goto("/entities/does-not-exist");
     expect(r1?.status()).toBe(404);
@@ -220,10 +265,10 @@ test.describe("America 360 smoke", () => {
   });
 
   test("no horizontal overflow on key pages", async ({ page }) => {
-    for (const path of ["/", "/play", "/places/florida", "/places/jacksonville-fl", "/places/jacksonville-fl/directory", "/entities/jacksonville-jaguars", "/coverage"]) {
-      await page.goto(path);
+    for (const p of ["/", "/trip", "/trip/i95-fl", "/places/florida", "/places/jacksonville-fl", "/places/jacksonville-fl/directory", "/entities/jacksonville-jaguars", "/coverage"]) {
+      await page.goto(p);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, path).toBeLessThanOrEqual(1);
+      expect(overflow, p).toBeLessThanOrEqual(1);
     }
   });
 });

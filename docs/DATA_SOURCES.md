@@ -37,6 +37,17 @@ Note: `ESTIMATESBASE2020` (Jacksonville: 949,607) is the April 1, 2020 estimates
 
 Classification uses the English labels of Wikidata classes (`scripts/ingest/type-map.ts`), so the rules stay readable; unmapped classes are reported by the script so the map can grow.
 
+## Road Trip America sources (`npm run trip:import -- --route=<route>`)
+
+| id | Source | Used for | License | Notes |
+|---|---|---|---|---|
+| `osm-geofabrik-florida` | OpenStreetMap, Geofabrik extract `florida-latest.osm.pbf` (downloaded once; MD5 and SHA-256 recorded) | I-95 route relation and geometry, exits (`motorway_junction` + `ref`), ramp destinations, named places near each stop | ODbL 1.0, © OpenStreetMap contributors | Read locally (`scripts/road-trip/osm-extract.ts`). The public Overpass API refuses automated imports (checked 2026-11-28); the OSM wiki recommends extracts for bulk use. |
+| `openfreemap` | OpenFreeMap public vector tiles, style Fiord | Background map on /trip pages (MapLibre GL in the browser) | Free, no key; tiles © OpenMapTiles, data © OpenStreetMap | Attribution shown on every map. No bulk downloads (ToS, checked 2026-11-28). |
+| Census (existing ids) | Gazetteer places, Vintage 2025 population | Town and population of each stop | Public domain | Via the America 360 seed. |
+| America 360 entities | Wikidata, Wikipedia, Commons (existing enrichment) | Links from a place to its encyclopedia page, by the OSM `wikidata` tag | CC0 / CC BY-SA / per-file | Only exact Wikidata matches are linked. |
+
+The import also writes the first two entries into `seed/curated/sources.json` (upsert by id, so re-runs never duplicate).
+
 ## Directories and references (cited, not redisplayed)
 
 | id | Publisher | Use | Status on 2026-11-27 |

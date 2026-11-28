@@ -34,3 +34,10 @@ IDs are derived from kind and slug, so fixture and database IDs match and repeat
 
 ## D11 — TypeScript 5.9 rather than 7.0 (2026-11-27)
 TS 7 (native) is current, but Next 16's type-check integration and typescript-eslint still target the 5.x API. Revisit when both declare support.
+
+## D12 — Road Trip America replaces the encyclopedia and the life simulator as the active project (2026-11-28)
+The owner confirmed a new direction (`Road_Trip_America_Brief_v0.1.md`): a virtual road trip along real US highways, stop by stop, built for short sessions with visible progress. It lives in this repository and reuses America 360's code and data. The encyclopedia becomes "what you find at each stop"; the life simulator is parked in `docs/IDEAS_LATER.md` (code kept). First chapter: I-95 in Florida, northbound, Miami → Georgia line.
+**Repository and hosting (checked 2026-11-28):** the workspace pushes to `andreimi2002-rgb/usa-places-explorer`, the former American Sports Encyclopedia repository (that project is preserved on `archive/american-sports-encyclopedia-2026-11-27`). Netlify project `american-sports-encyclopedia` builds from its `main`. The owner chose to keep both: work on the branch `road-trip-i95-fl`, deploy previews through a pull request only, nothing moved, deleted or relinked. Revisit if the project gets its own repository or Netlify site.
+
+## D13 — Road trip data: OpenStreetMap via Overpass, precomputed static JSON per route (2026-11-28)
+Routes are data: `data/routes/<route>/route.json` (configuration) and `stops.json` (the curated, editable stop list), plus an import that writes `seed/routes/<route>/*.json` (route geometry, exits, nearby places). The site reads only those JSON files, so there is no database at runtime. OSM data comes from the public Overpass API with a disk cache (re-runs make no live requests) and ODbL attribution. A new route needs a new folder and an import run, with no code changes.

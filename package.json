@@ -27,10 +27,14 @@
     "ingest:geography": "tsx scripts/ingest/florida-geography.ts",
     "ingest:enrich": "tsx scripts/ingest/enrich-area.ts",
     "ingest:enrich-florida": "tsx scripts/ingest/enrich-florida.ts",
-    "ingest:agencies": "tsx scripts/ingest/agencies.ts"
+    "ingest:agencies": "tsx scripts/ingest/agencies.ts",
+    "predev": "node scripts/copy-vendor.mjs",
+    "prebuild": "node scripts/copy-vendor.mjs",
+    "trip:import": "tsx scripts/road-trip/import-route.ts"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",
+    "maplibre-gl": "6.18.0",
     "next": "^16.4.6",
     "pg": "^8.23.1",
     "react": "^19.3.1",
@@ -50,6 +54,7 @@
     "eslint-config-next": "^16.4.6",
     "exceljs": "^4.4.0",
     "fflate": "^0.8.3",
+    "osm-pbf-parser-node": "1.1.4",
     "shapefile": "^0.6.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",

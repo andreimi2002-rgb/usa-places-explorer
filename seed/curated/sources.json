@@ -9,7 +9,9 @@
       "license": "All rights reserved; cited as a reference link only, content not redisplayed",
       "redisplayPermitted": false,
       "coverage": "Named visitor-facing neighborhoods and districts of Jacksonville",
-      "expectedFields": ["neighborhood name"],
+      "expectedFields": [
+        "neighborhood name"
+      ],
       "retrievalMethod": "Manual citation; automated link check",
       "refreshInterval": "Yearly review",
       "limitations": "Tourism-oriented naming, no official boundaries. Not a planning-district registry."
@@ -23,7 +25,9 @@
       "license": "All rights reserved; cited as a reference link only, content not redisplayed",
       "redisplayPermitted": false,
       "coverage": "Downtown Jacksonville visitor information",
-      "expectedFields": ["place names"],
+      "expectedFields": [
+        "place names"
+      ],
       "retrievalMethod": "Manual citation; automated link check",
       "refreshInterval": "Yearly review",
       "limitations": "Visitor guide, not an authoritative registry."
@@ -37,7 +41,10 @@
       "license": "Public government website; cited as a reference link",
       "redisplayPermitted": false,
       "coverage": "Parks operated by the City of Jacksonville",
-      "expectedFields": ["park name", "address"],
+      "expectedFields": [
+        "park name",
+        "address"
+      ],
       "retrievalMethod": "Manual citation; automated link check",
       "refreshInterval": "Quarterly",
       "limitations": "Candidate source for a full city-park import (Phase 3); terms and machine-readable export still to be confirmed."
@@ -51,7 +58,11 @@
       "license": "Public government website; cited as a reference link",
       "redisplayPermitted": false,
       "coverage": "Species occurring in Florida",
-      "expectedFields": ["common name", "scientific name", "habitat"],
+      "expectedFields": [
+        "common name",
+        "scientific name",
+        "habitat"
+      ],
       "retrievalMethod": "Manual citation; automated link check",
       "refreshInterval": "Yearly review",
       "limitations": "Statewide profiles; no precise locations are imported or published."
@@ -79,10 +90,53 @@
       "license": "Per-file license; each media record stores its own license and credit",
       "redisplayPermitted": true,
       "coverage": "Freely licensed photographs",
-      "expectedFields": ["author", "license"],
+      "expectedFields": [
+        "author",
+        "license"
+      ],
       "retrievalMethod": "Manual selection with license recorded per file",
       "refreshInterval": "On change",
       "limitations": "Hotlinked; requires internet. Attribution required by CC BY-SA."
+    },
+    {
+      "id": "osm-geofabrik-florida",
+      "kind": "dataset",
+      "title": "OpenStreetMap — Geofabrik extract: Florida",
+      "publisher": "OpenStreetMap contributors (extract by Geofabrik GmbH)",
+      "url": "https://download.geofabrik.de/north-america/us/florida-latest.osm.pbf",
+      "datasetVersion": "florida-latest.osm.pbf · OSM data as of 2026-11-27T21:21:21.000Z · md5 8251f1cd670f08471bb79eb5c1c35e8f",
+      "license": "ODbL 1.0 — © OpenStreetMap contributors",
+      "termsUrl": "https://www.openstreetmap.org/copyright",
+      "redisplayPermitted": true,
+      "coverage": "Road Trip America: route geometry, exits (motorway_junction refs), ramp destinations and named places near each stop",
+      "expectedFields": [
+        "route relation",
+        "exit ref",
+        "destination",
+        "name",
+        "amenity/shop/leisure/tourism/historic",
+        "wikidata"
+      ],
+      "retrievalMethod": "Download once (MD5-verified), read locally with scripts/road-trip/import-route.ts; the public Overpass API refuses automated imports",
+      "refreshInterval": "Per import run (Geofabrik updates daily)",
+      "limitations": "Volunteer-mapped: coverage of small businesses varies; exit numbers and places are as mapped in OSM.",
+      "checksumSha256": "5c1f5e163138478efd5fd34b08f5bd31b994311c116c30593238c3678d6c67e2",
+      "retrievedAt": "2026-11-27T21:21:21.000Z"
+    },
+    {
+      "id": "openfreemap",
+      "kind": "reference",
+      "title": "OpenFreeMap vector map tiles (style: Fiord)",
+      "publisher": "OpenFreeMap (tiles © OpenMapTiles, data © OpenStreetMap contributors)",
+      "url": "https://openfreemap.org/",
+      "license": "Free public instance, no key; OpenMapTiles schema; map data ODbL — attribution shown on every map",
+      "termsUrl": "https://openfreemap.org/tos/",
+      "redisplayPermitted": true,
+      "coverage": "Background map tiles for Road Trip America (loaded live by MapLibre GL in the browser)",
+      "expectedFields": [],
+      "retrievalMethod": "Live tiles in the browser; no bulk downloads",
+      "refreshInterval": "Live",
+      "limitations": "No SLA; the public service may change or stop."
     }
   ]
 }

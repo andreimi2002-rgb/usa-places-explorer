@@ -78,8 +78,42 @@ export type GameMetro = {
   costIndex: number;
 };
 
+/** One real historical year of the U.S. economy (FRED + Damodaran). */
+export type EconYear = { year: number; inflation: number; unemployment: number; mortgage30: number; stocks: number; tbill: number; bond10: number; homePrices: number };
+
+// ---------------------------------------------------------------- events (content written as data)
+export type Role = "mother" | "father" | "sibling";
+export type Cond = {
+  minAge?: number; maxAge?: number; metros?: string[]; hasJob?: boolean; hasCar?: boolean; home?: ("parents" | "rent" | "temp")[];
+  roommate?: boolean; studying?: boolean; flags?: string[]; notFlags?: string[]; minCash?: number; jobGroups?: string[]; minWorkYears?: number;
+  minPerformance?: number; person?: { role: Role; alive?: boolean; minAge?: number }; lifestyle?: Lifestyle[]; coastal?: boolean;
+  minStat?: Partial<Stats>; maxStat?: Partial<Stats>; minUnemployment?: number;
+};
+export type Effects = {
+  /** Dollars in 2026 money (scaled by inflation); negative = a bill. */
+  cash?: number;
+  stats?: Partial<Stats>;
+  flags?: string[];
+  unflags?: string[];
+  schedule?: { event: string; years: number }[];
+  condition?: string;
+  record?: "arrest" | "ticket";
+  job?: "lose" | "perfUp" | "perfDown";
+  raisePct?: number;
+  closeness?: { role: Role; amount: number };
+  personHealth?: { role: Role; amount: number };
+  recurring?: { id: string; label: string; amount: number; stats?: Partial<Stats> };
+  stopRecurring?: string;
+  moveOut?: boolean;
+};
+export type Outcome = { p?: number; stat?: keyof Stats; text: string; effects?: Effects };
+export type Choice = { label: string; cost?: number; requires?: Cond; outcomes: Outcome[] };
+export type GameEvent = { id: string; title: string; text: string; weight: number; once?: boolean; cooldown?: number; when?: Cond; choices: Choice[] };
+
 export type GameData = {
   version: string;
+  economy: { current: { inflation: number; unemployment: number; mortgage30: number; tbill: number; asOf: string }; years: EconYear[] };
+  events: GameEvent[];
   metros: GameMetro[];
   /** SSA period life table: q(age) for male/female. */
   lifeTable: { male: number[]; female: number[] };
@@ -105,7 +139,7 @@ export type Home =
   | { kind: "temp"; label: string; monthlyRent: number; startMonth: number };
 export type Car = { id: string; name: string; class: CarClass; value: number; loan: number; annualPayment: number; boughtYear: number; used: boolean; startMonth: number };
 export type Job = { soc: string; title: string; employer: string; salary: number; years: number; performance: number; startMonth: number };
-export type Study = { label: string; target?: EducationLevel; credential?: string; yearsLeft: number; tuitionPerYear: number; exam?: { name: string; pass: number; retakeCost: number } };
+export type Study = { label: string; target?: EducationLevel; credential?: string; partTime?: boolean; yearsLeft: number; tuitionPerYear: number; exam?: { name: string; pass: number; retakeCost: number } };
 
 export type LogEntry = { year: number; age: number; text: string; tone?: "good" | "bad" | "neutral" };
 
@@ -126,10 +160,35 @@ export type Statement = {
   rates: { student: number; card: number; car: number };
   /** Interest added to balances this year (not cash). */
   interest: { student: number; card: number; car: number };
+  netWorth: number;
+  economy: { inflation: number; unemployment: number; like: number | null };
 };
 
+/** The economy of the life so far: price and wage levels relative to 2026, and the real year being replayed. */
+export type EconomyState = { price: number; wage: number; like: number | null; inflation: number; unemployment: number; mortgage30: number; tbill: number; stocks: number; homePrices: number };
+
+export type Person = {
+  id: string; role: Role; name: string; gender: "male" | "female"; birthYear: number; alive: boolean;
+  job: { title: string; salary: number } | null; vitality: number; closeness: number; conditions: string[];
+  causeOfDeath?: string; deathYear?: number; lastTogether?: number; lastAsked?: number;
+};
+export type PendingEvent = { id: string; title: string; text: string; choices: { label: string; cost: number; locked: string | null }[] };
+export type Recurring = { id: string; label: string; amount: number; stats?: Partial<Stats> };
+
 export type Life = {
-  version: 2;
+  version: 3;
+  economy: EconomyState;
+  people: Person[];
+  flags: string[];
+  scheduled: { event: string; year: number }[];
+  pending: PendingEvent | null;
+  /** Year each event last happened. */
+  eventYears: Record<string, number>;
+  recurring: Recurring[];
+  /** Month of the game year (0–11.99); each free-time block moves it forward. */
+  month: number;
+  /** Free-time blocks this year (from work, school and commute hours). */
+  actionsTotal: number;
   seed: number;
   rngState: number;
   name: string;

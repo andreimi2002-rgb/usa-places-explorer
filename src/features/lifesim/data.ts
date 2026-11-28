@@ -3,6 +3,7 @@ import path from "node:path";
 import type { TaxTable } from "./engine/tax";
 import type { CarClass, Distance, EducationLevel, GameActivity, GameCar, GameData, GameEmployer, GameLicense, GameMetro, GameSpecies, GameTeam, Habitat, Region } from "./engine/types";
 import { commonsThumb } from "@/lib/media";
+import { validateEvents } from "./content";
 
 /** Server-only loaders for the life sim data snapshots (seed/lifesim/*.json). */
 
@@ -61,6 +62,7 @@ type OutdoorsFile = {
   species: GameSpecies[];
   spots: { metro: string; name: string; habitats: Habitat[]; region: Region; distanceKm: number | null }[];
 };
+type EconomyFile = { current: GameData["economy"]["current"]; years: GameData["economy"]["years"] };
 type LocalFile = { employers: Record<string, GameEmployer[]>; teams: Record<string, GameTeam[]>; cars: GameCar[]; carRunningCosts: Record<CarClass, { insurance: number; fuel: number }> };
 
 const EDU: Record<string, EducationLevel> = {
@@ -103,6 +105,8 @@ export function buildGameData(): GameData {
   const acts = load<ActivitiesFile>("activities.json");
   const out = load<OutdoorsFile>("outdoors.json");
   const local = load<LocalFile>("local.json");
+  const economy = load<EconomyFile>("economy.json");
+  const events = validateEvents(load<unknown>("events.json"));
 
   const metros: GameMetro[] = GAME_METROS.map((gm) => {
     const jobs = wages.metros[gm.slug]!.occupations
@@ -136,7 +140,9 @@ export function buildGameData(): GameData {
 
   const taxes = loadTaxes();
   return {
-    version: "0.2",
+    version: "0.3",
+    economy: { current: economy.current, years: economy.years },
+    events,
     metros,
     lifeTable: { male: lt.map((r) => r.male.q), female: lt.map((r) => r.female.q) },
     taxes,
@@ -153,6 +159,8 @@ export function buildGameData(): GameData {
       { label: "Mortality: SSA period life table 2023", url: "https://www.ssa.gov/oact/STATS/table4c6.html" },
       { label: "Hurricanes: NOAA HURDAT2 1950–2025", url: hur.source.url },
       { label: "Fishing and hunting licenses: FWC", url: "https://myfwc.com/license/" },
+      { label: "Economy history: FRED (St. Louis Fed)", url: "https://fred.stlouisfed.org/" },
+      { label: "Market returns: Damodaran (NYU Stern)", url: "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histret.html" },
       { label: "Places and species: Wikidata", url: "https://www.wikidata.org/" },
     ],
   };

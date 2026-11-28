@@ -1,49 +1,40 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { CREDENTIAL_LABELS } from "../engine/careers";
+import { useEffect, useMemo, useState } from "react";
 import {
-  ACTIONS_PER_YEAR, ASSUME, BEDROOMS, MONTHS, activityQuote, ageUp, applyForJob, askForRaise, attendGame, blocked, buyCar, buyLicense,
-  carCheck, carQuote, doActivity, doctorCost, dropOut, enroll, fmtMoney, fmtPct, gameQuote, goOutdoors, hasLicense, jobCheck, licenseExempt,
-  metroOf, monthOf, moveBackHome, moveCity, moveQuote, netWorth, newLife, nightOut, normalizeLife, outingNeeds, outingQuote, outingsAt,
-  previewYear, programs, quitJob, rentCheck, rentHome, retire, seeDoctor, sellCar, setLifestyle, setRepayment, sideGig, socialize, spotSpecies,
-  study, takeHunterSafety, tier, totalDebt, workHarder, workout, type MoveHousing, type Outing, type Result, type Trip,
-} from "../engine/life";
-import {
-  EDUCATION_LABELS, type Difficulty, type GameActivity, type GameData, type Life, type Lifestyle, type Repayment, type Statement, type Stats,
-} from "../engine/types";
+  ASSUME, BEDROOMS, CREDENTIAL_LABELS, EDUCATION_LABELS, MONTHS, activityQuote, ageOf, ageUp, applyForJob, askBlocked, askForMoney, askForRaise,
+  attendGame, blocked, buyCar, buyLicense, carCheck, carQuote, choiceBlocked, doActivity, doctorCost, dropOut, economyHeadline, enroll, firstName,
+  fmtMoney, fmtPct, gameQuote, goOutdoors, gymCost, hasLicense, jobCheck, licenseExempt, licensePrice, metroOf, monthOf, moveBackHome, moveCity,
+  moveQuote, netWorth, newLife, nightOut, nightOutCost, normalizeLife, outingNeeds, outingQuote, outingsAt, previewYear, programs, px, quitJob,
+  relation, rentCheck, rentHome, rentOf, resolveEvent, retire, seeDoctor, sellCar, setLifestyle, setRepayment, sideGig, socialize, spendTimeWith,
+  spotSpecies, study, takeHunterSafety, tier, timeBreakdown, totalDebt, workHarder, workout, wx, type MoveHousing, type Outing, type Result, type Trip,
+} from "../engine";
+import type { Difficulty, GameActivity, GameData, Life, Lifestyle, Repayment, Statement, Stats } from "../engine/types";
+import { MoneyChart } from "./chart";
+import { deleteSave, downloadJson, getCurrentSlot, listSaves, migrateLegacy, newSlotId, putSave, setCurrentSlot, type SaveRecord } from "./storage";
 
-const SAVE_KEY = "a360-life-v1";
-const TABS = ["Life", "Money", "Jobs", "School", "Home", "Car", "Activities", "Outdoors", "Health"] as const;
+const TABS = ["Life", "Money", "Jobs", "School", "Home", "Car", "People", "Activities", "Outdoors", "Health"] as const;
 type Tab = (typeof TABS)[number];
 
 const FIRST = { male: ["James", "Michael", "David", "Daniel", "Carlos", "Jayden", "Ethan", "Luis", "Marcus", "Tyler"], female: ["Olivia", "Emma", "Sophia", "Isabella", "Mia", "Ava", "Camila", "Aaliyah", "Madison", "Gabriela"] };
 const LAST = ["Smith", "Johnson", "Rodriguez", "Garcia", "Williams", "Martinez", "Brown", "Hernandez", "Jones", "Lopez", "Davis", "Perez"];
 const randomName = (g: "male" | "female") => `${FIRST[g][Math.floor(Math.random() * 10)]} ${LAST[Math.floor(Math.random() * LAST.length)]}`;
 
-const noopSubscribe = () => () => {};
-function loadSave(): Life | null {
+type Slot = { id: string; updatedAt: number; life: Life | null; raw: unknown; error?: string };
+function parseSlot(r: SaveRecord, data: GameData): Slot {
   try {
-    const raw = window.localStorage.getItem(SAVE_KEY);
-    const l = raw ? (JSON.parse(raw) as Life) : null;
-    return l && typeof l.name === "string" && l.stats ? normalizeLife(l) : null;
-  } catch {
-    return null;
-  }
-}
-function writeSave(l: Life | null) {
-  try {
-    if (l) window.localStorage.setItem(SAVE_KEY, JSON.stringify(l));
-    else window.localStorage.removeItem(SAVE_KEY);
-  } catch {
-    /* storage unavailable: the game still works for this session */
+    const l = r.life as Life;
+    if (!l || typeof l.name !== "string" || !l.stats) throw new Error("not a life");
+    return { id: r.id, updatedAt: r.updatedAt, life: normalizeLife(l, data), raw: r.life };
+  } catch (e) {
+    return { id: r.id, updatedAt: r.updatedAt, life: null, raw: r.life, error: e instanceof Error ? e.message : "unreadable" };
   }
 }
 
 // ------------------------------------------------------------------ shared UI bits
 /** A button that always shows what it costs and, when unavailable, why. */
 function ActionButton({ label, aria, cost, usesAction = true, reason, onClick, primary, testId }: { label: string; aria?: string; cost?: number; usesAction?: boolean; reason: string | null; onClick: () => void; primary?: boolean; testId?: string }) {
-  const meta = [cost ? fmtMoney(cost) : cost === 0 ? "free" : null, usesAction ? "1 action" : null].filter(Boolean).join(" · ");
+  const meta = [cost ? fmtMoney(cost) : cost === 0 ? "free" : null, usesAction ? "1 block" : null].filter(Boolean).join(" · ");
   return (
     <div className="flex shrink-0 flex-col items-stretch gap-0.5 sm:items-end">
       <button type="button" className={`${primary ? "btn-primary" : "btn"} min-h-9 px-3 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50`} disabled={!!reason} aria-label={aria ?? label} onClick={onClick} data-testid={testId}>
@@ -57,132 +48,148 @@ function ActionButton({ label, aria, cost, usesAction = true, reason, onClick, p
 function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
     <p className={`flex justify-between gap-3 py-0.5 ${strong ? "font-semibold" : ""}`}>
-      <span className="min-w-0 text-muted">{k}</span>
-      <span className="shrink-0 text-right">{v}</span>
+      <span className="shrink-0 text-muted">{k}</span>
+      <span className="min-w-0 break-words text-right">{v}</span>
     </p>
+  );
+}
+function Bar({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-navy-700" role="meter" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+      <div className={`h-full rounded-full ${value < 30 ? "bg-danger" : value < 55 ? "bg-warn" : "bg-mint"}`} style={{ width: `${value}%` }} />
+    </div>
   );
 }
 const tripText = (q: Trip, km?: number) => `${km !== undefined ? `${km} km by road (est.), ` : ""}by ${q.how}${q.minutes ? ` ~${q.minutes} min` : ""}${q.lodging ? " + hotel night" : ""}`;
 
-// ------------------------------------------------------------------ game shell
+// ------------------------------------------------------------------ shell: saves, new life, game
 export function Game({ data }: { data: GameData }) {
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const saved = useMemo(() => (hydrated ? loadSave() : null), [hydrated]);
-  const [current, setLife] = useState<Life | null | undefined>(undefined);
-  const life = current === undefined ? saved : current;
-  const [tab, setTab] = useState<Tab>("Life");
-  const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
-  const preview = useMemo(() => (life && life.alive ? previewYear(data, life) : null), [data, life]);
+  const [slots, setSlots] = useState<Slot[] | null>(null);
+  const [slotId, setSlotId] = useState<string | null>(null);
+  const [view, setView] = useState<"menu" | "new" | "game">("menu");
 
-  const commit = (r: Result) => {
-    if (r.ok) {
-      setLife(r.life);
-      writeSave(r.life);
-    }
-    setToast({ text: r.message, ok: r.ok });
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      await migrateLegacy();
+      const all = (await listSaves()).map((r) => parseSlot(r, data));
+      if (!live) return;
+      setSlots(all);
+      const cur = getCurrentSlot();
+      const found = all.find((s) => s.id === cur && s.life);
+      if (found) {
+        setSlotId(found.id);
+        setView("game");
+      } else setView(all.length ? "menu" : "new");
+    })();
+    return () => {
+      live = false;
+    };
+  }, [data]);
+
+  if (!slots) return <p className="container-page pt-10 text-muted">Loading…</p>;
+  const slot = slots.find((s) => s.id === slotId);
+
+  const save = (id: string, life: Life) => {
+    setSlots((all) => [{ id, updatedAt: Date.now(), life, raw: life }, ...(all ?? []).filter((s) => s.id !== id)]);
+    void putSave(id, life);
   };
-  const start = (l: Life) => {
-    setLife(l);
-    writeSave(l);
-    setTab("Life");
-    setToast(null);
-  };
-  const restart = () => {
-    writeSave(null);
-    setLife(null);
-    setToast(null);
+  const open = (id: string) => {
+    setSlotId(id);
+    setCurrentSlot(id);
+    setView("game");
   };
 
-  if (!hydrated) return <p className="container-page pt-10 text-muted">Loading…</p>;
-  if (!life) return <NewLife data={data} onStart={start} />;
-  if (!life.alive) return <Obituary data={data} life={life} onRestart={restart} />;
-
-  const m = metroOf(data, life);
-  const debt = totalDebt(life);
+  if (view === "new") {
+    return (
+      <NewLife data={data} onCancel={slots.length ? () => setView("menu") : undefined} onStart={(l) => {
+        const id = newSlotId();
+        save(id, l);
+        open(id);
+      }} />
+    );
+  }
+  if (view === "game" && slot?.life) {
+    return <Play key={slot.id} data={data} initial={slot.life} onSave={(l) => save(slot.id, l)} onMenu={() => { setCurrentSlot(null); setView("menu"); }} />;
+  }
   return (
-    <div className="container-page pb-24 pt-4 lg:pb-0 lg:pt-6" data-testid="game">
-      <header className="card flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
-        <div className="min-w-0">
-          <p className="eyebrow hidden sm:block">America 360: Life</p>
-          <h1 className="truncate font-serif text-xl sm:mt-1 sm:text-3xl" data-testid="life-name">{life.name}</h1>
-          <p className="text-sm text-ink-soft" data-testid="life-status">
-            Age <strong className="text-ink">{life.age}</strong> · {MONTHS[monthOf(life)]} {life.year} · {m.name}, FL
-          </p>
-        </div>
-        <dl className="grid grid-cols-3 gap-x-4 text-sm sm:text-right">
-          <div><dt className="text-xs text-muted">Cash</dt><dd className="font-semibold" data-testid="cash">{fmtMoney(life.cash)}</dd></div>
-          <div title={`Student loans ${fmtMoney(life.loans.student)} · Credit cards ${fmtMoney(life.loans.card)} · Car loan ${fmtMoney(life.car?.loan ?? 0)}`}>
-            <dt className="text-xs text-muted">Debt (all loans)</dt><dd className={`font-semibold ${debt > 0 ? "text-danger" : ""}`} data-testid="debt">{fmtMoney(debt)}</dd>
-          </div>
-          <div><dt className="text-xs text-muted">Net worth</dt><dd className="font-semibold">{fmtMoney(netWorth(life))}</dd></div>
-        </dl>
-        <MiniStats stats={life.stats} />
-        <button type="button" className="self-start text-xs text-muted underline hover:text-gold sm:self-auto" data-testid="new-life-anytime"
-          onClick={() => { if (window.confirm("Start a new life? This one will be lost.")) restart(); }}>
-          New life
-        </button>
-      </header>
+    <SavesMenu data={data} slots={slots} onOpen={open} onNew={() => setView("new")}
+      onDelete={(id) => { setSlots(slots.filter((s) => s.id !== id)); void deleteSave(id); }}
+      onImport={(raw) => {
+        const id = newSlotId();
+        const parsed = parseSlot({ id, updatedAt: Date.now(), life: raw }, data);
+        if (!parsed.life) return `That file is not an America 360: Life save (${parsed.error}).`;
+        save(id, parsed.life);
+        open(id);
+        return null;
+      }} />
+  );
+}
 
-      <div className="mt-3 grid gap-4 lg:mt-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="order-2 flex flex-col gap-4 lg:order-none">
-          <div className="hidden lg:block"><StatBars stats={life.stats} /></div>
-          <Status life={life} />
-          <div className="fixed inset-x-3 bottom-3 z-20 lg:static">
-            <button type="button" className="btn-primary min-h-14 w-full flex-wrap text-base shadow-lg lg:shadow-none" onClick={() => { commit(ageUp(data, life)); setTab("Life"); }} data-testid="age-up">
-              Age up → {life.age + 1}
-              {preview && <span className="text-xs font-normal opacity-80">· Dec 31 cash ≈ {fmtMoney(preview.closing)}</span>}
-            </button>
-          </div>
-          <p className="text-center text-xs text-muted lg:-mt-2">
-            {life.actionsLeft} of {ACTIONS_PER_YEAR} free-time actions left · each is about 3 months
-          </p>
-        </aside>
-
-        <section className="order-1 min-w-0 lg:order-none">
-          {toast && (
-            <p role="status" className={`mb-3 rounded-lg border px-3 py-2 text-sm ${toast.ok ? "border-line text-ink-soft" : "border-danger/60 text-danger"}`} data-testid="toast">
-              {toast.text}
-            </p>
-          )}
-          <nav className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:flex lg:flex-wrap" aria-label="Game sections">
-            {TABS.map((t) => (
-              <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t}
-                className={`rounded-md border px-2 py-1.5 text-sm ${tab === t ? "border-gold text-gold" : "border-line text-ink-soft hover:text-ink"}`}>
-                {t}
-              </button>
-            ))}
-          </nav>
-          <div className="pt-4">
-            {tab === "Life" && <LifeLog life={life} />}
-            {tab === "Money" && <MoneyTab life={life} preview={preview} commit={commit} />}
-            {tab === "Jobs" && <Jobs data={data} life={life} commit={commit} />}
-            {tab === "School" && <School life={life} commit={commit} />}
-            {tab === "Home" && <HomeTab data={data} life={life} commit={commit} />}
-            {tab === "Car" && <Garage data={data} life={life} commit={commit} />}
-            {tab === "Activities" && <Activities data={data} life={life} commit={commit} />}
-            {tab === "Outdoors" && <Outdoors data={data} life={life} commit={commit} />}
-            {tab === "Health" && <Health life={life} commit={commit} />}
-          </div>
-        </section>
+function SavesMenu({ data, slots, onOpen, onNew, onDelete, onImport }: { data: GameData; slots: Slot[]; onOpen: (id: string) => void; onNew: () => void; onDelete: (id: string) => void; onImport: (raw: unknown) => string | null }) {
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="container-page pt-8" data-testid="saves">
+      <p className="eyebrow">America 360: Life</p>
+      <h1 className="mt-2 text-4xl">Your lives</h1>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="btn-primary" onClick={onNew} data-testid="new-life">Start a new life</button>
+        <label className="btn cursor-pointer">
+          Import a save
+          <input type="file" accept="application/json,.json" className="sr-only" onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            try {
+              setErr(onImport(JSON.parse(await f.text())));
+            } catch {
+              setErr("That file is not valid JSON.");
+            }
+          }} />
+        </label>
       </div>
+      {err && <p className="mt-2 text-sm text-danger">{err}</p>}
+      <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+        {slots.map((s) => (
+          <li key={s.id} className="card flex flex-col gap-2 p-4" data-testid="save-slot">
+            {s.life ? (
+              <>
+                <p className="font-serif text-xl">{s.life.name}</p>
+                <p className="text-sm text-ink-soft">
+                  {s.life.alive ? `Age ${s.life.age} · ${s.life.year}` : `Died at ${s.life.age} (${s.life.year})`} · {metroOf(data, s.life).name} · net worth {fmtMoney(netWorth(s.life))}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-serif text-xl text-warn">Damaged save</p>
+                <p className="text-xs text-muted">This save could not be read ({s.error}). Export it to keep a copy.</p>
+              </>
+            )}
+            <p className="text-xs text-muted">Saved {new Date(s.updatedAt).toLocaleString("en-US")}</p>
+            <div className="flex flex-wrap gap-2">
+              {s.life && <button type="button" className="btn-primary min-h-9 text-xs" onClick={() => onOpen(s.id)}>{s.life.alive ? "Continue" : "Read the story"}</button>}
+              <button type="button" className="btn min-h-9 text-xs" onClick={() => downloadJson(`${(s.life?.name ?? "life").replace(/\W+/g, "-")}-${s.life?.year ?? "save"}.a360life.json`, s.raw)}>Export</button>
+              <button type="button" className="btn min-h-9 text-xs" onClick={() => { if (window.confirm("Delete this life for good?")) onDelete(s.id); }}>Delete</button>
+            </div>
+          </li>
+        ))}
+      </ul>
       <Sources data={data} />
     </div>
   );
 }
 
-// ------------------------------------------------------------------ new life
-function NewLife({ data, onStart }: { data: GameData; onStart: (l: Life) => void }) {
+function NewLife({ data, onStart, onCancel }: { data: GameData; onStart: (l: Life) => void; onCancel?: () => void }) {
   const [gender, setGender] = useState<"male" | "female">("female");
   const [name, setName] = useState("Olivia Garcia");
   const [metro, setMetro] = useState("jacksonville");
   const [difficulty, setDifficulty] = useState<Difficulty>("relaxed");
   return (
-    <div className="container-page pt-8" data-testid="new-life">
+    <div className="container-page pt-8" data-testid="new-life-form">
       <p className="eyebrow">America 360: Life</p>
       <h1 className="mt-2 text-4xl sm:text-5xl">Live a life in Florida.</h1>
       <p className="mt-3 max-w-2xl text-ink-soft">
-        You start at 18 in 2026. Every year you choose what to do; then you age up and life happens. Real wages, rents, taxes, hurricanes and
-        life expectancy. Real places to go, fish and hunt.
+        You start at 18 in 2026. Each year you choose what to do with your free time, make the decisions life throws at you, then age up.
+        Real wages, rents, taxes, hurricanes, life expectancy and a real economy, year by year. Real places to go, fish and hunt.
       </p>
       <div className="card mt-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-end">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted">
@@ -218,34 +225,134 @@ function NewLife({ data, onStart }: { data: GameData; onStart: (l: Life) => void
               className={`card w-full p-4 text-left transition-colors ${metro === x.slug ? "border-gold" : "hover:border-gold-soft"}`}>
               <span className="font-serif text-xl">{x.name}</span>
               <span className="mt-1 block text-sm text-ink-soft">{x.tagline}</span>
-              <span className="mt-3 block text-xs text-muted">
-                1-bedroom {fmtMoney(x.rent.br1)}/mo · hurricane in {Math.round(x.hurricaneAnnualProbability * 100)}% of years · {x.jobs.length} jobs
-              </span>
+              <span className="mt-3 block text-xs text-muted">1-bedroom {fmtMoney(x.rent.br1)}/mo · hurricane in {Math.round(x.hurricaneAnnualProbability * 100)}% of years · {x.jobs.length} jobs</span>
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" className="btn-primary mt-6 min-h-12 px-8 text-base" data-testid="start-life"
-        onClick={() => onStart(newLife(data, { name, gender, metro, difficulty, seed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0 }))}>
-        Start life
-      </button>
+      <div className="mt-6 flex gap-2">
+        <button type="button" className="btn-primary min-h-12 px-8 text-base" data-testid="start-life"
+          onClick={() => onStart(newLife(data, { name, gender, metro, difficulty, seed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0 }))}>
+          Start life
+        </button>
+        {onCancel && <button type="button" className="btn min-h-12" onClick={onCancel}>Back</button>}
+      </div>
+      <Sources data={data} />
+    </div>
+  );
+}
+
+function Play({ data, initial, onSave, onMenu }: { data: GameData; initial: Life; onSave: (l: Life) => void; onMenu: () => void }) {
+  const [life, setLife] = useState<Life>(initial);
+  const [tab, setTab] = useState<Tab>("Life");
+  const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
+  const preview = useMemo(() => (life.alive ? previewYear(data, life) : null), [data, life]);
+  const commit = (r: Result) => {
+    if (r.ok) {
+      setLife(r.life);
+      onSave(r.life);
+    }
+    setToast({ text: r.message, ok: r.ok });
+  };
+  if (!life.alive) return <Obituary data={data} life={life} onMenu={onMenu} />;
+
+  const m = metroOf(data, life);
+  const debt = totalDebt(life);
+  const ageUpWhy = life.pending ? `Decide first: ${life.pending.title}` : null;
+  return (
+    <div className="container-page pb-24 pt-4 lg:pb-0 lg:pt-6" data-testid="game">
+      <header className="card flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
+        <div className="min-w-0">
+          <p className="eyebrow hidden sm:block">America 360: Life</p>
+          <h1 className="truncate font-serif text-xl sm:mt-1 sm:text-3xl" data-testid="life-name">{life.name}</h1>
+          <p className="text-sm text-ink-soft" data-testid="life-status">Age <strong className="text-ink">{life.age}</strong> · {MONTHS[monthOf(life)]} {life.year} · {m.name}, FL</p>
+          <p className="text-[11px] text-muted" data-testid="economy">{economyHeadline(life.economy)}</p>
+        </div>
+        <dl className="grid grid-cols-3 gap-x-4 text-sm sm:text-right">
+          <div><dt className="text-xs text-muted">Cash</dt><dd className="font-semibold" data-testid="cash">{fmtMoney(life.cash)}</dd></div>
+          <div title={`Student loans ${fmtMoney(life.loans.student)} · Credit cards ${fmtMoney(life.loans.card)} · Car loan ${fmtMoney(life.car?.loan ?? 0)}`}>
+            <dt className="text-xs text-muted">Debt (all loans)</dt><dd className={`font-semibold ${debt > 0 ? "text-danger" : ""}`} data-testid="debt">{fmtMoney(debt)}</dd>
+          </div>
+          <div><dt className="text-xs text-muted">Net worth</dt><dd className="font-semibold">{fmtMoney(netWorth(life))}</dd></div>
+        </dl>
+        <MiniStats stats={life.stats} />
+        <div className="flex gap-3 self-start text-xs sm:self-auto">
+          <button type="button" className="text-muted underline hover:text-gold" onClick={onMenu} data-testid="menu">Your lives</button>
+        </div>
+      </header>
+
+      <div className="mt-3 grid gap-4 lg:mt-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className="order-2 flex flex-col gap-4 lg:order-none">
+          <div className="hidden lg:block"><StatBars stats={life.stats} /></div>
+          <Status life={life} />
+          <div className="fixed inset-x-3 bottom-3 z-20 lg:static">
+            <button type="button" disabled={!!ageUpWhy} className="btn-primary min-h-14 w-full flex-wrap text-base shadow-lg disabled:opacity-60 lg:shadow-none" onClick={() => { commit(ageUp(data, life)); setTab("Life"); }} data-testid="age-up">
+              {ageUpWhy ? "Make your decision first" : `Age up → ${life.age + 1}`}
+              {!ageUpWhy && preview && <span className="text-xs font-normal opacity-80">· Dec 31 cash ≈ {fmtMoney(preview.closing)}</span>}
+            </button>
+          </div>
+          <p className="text-center text-xs text-muted lg:-mt-2" data-testid="free-time">
+            Free time: {life.actionsLeft} of {life.actionsTotal} blocks left this year ({timeBreakdown(life)})
+          </p>
+        </aside>
+
+        <section className="order-1 min-w-0 lg:order-none">
+          {life.pending && <Decision life={life} commit={commit} data={data} />}
+          {toast && (
+            <p role="status" className={`mb-3 rounded-lg border px-3 py-2 text-sm ${toast.ok ? "border-line text-ink-soft" : "border-danger/60 text-danger"}`} data-testid="toast">{toast.text}</p>
+          )}
+          <nav className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:flex lg:flex-wrap" aria-label="Game sections">
+            {TABS.map((t) => (
+              <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t}
+                className={`rounded-md border px-2 py-1.5 text-sm ${tab === t ? "border-gold text-gold" : "border-line text-ink-soft hover:text-ink"}`}>
+                {t}
+              </button>
+            ))}
+          </nav>
+          <div className="pt-4">
+            {tab === "Life" && <LifeLog life={life} />}
+            {tab === "Money" && <MoneyTab life={life} preview={preview} commit={commit} />}
+            {tab === "Jobs" && <Jobs data={data} life={life} commit={commit} />}
+            {tab === "School" && <School life={life} commit={commit} />}
+            {tab === "Home" && <HomeTab data={data} life={life} commit={commit} />}
+            {tab === "Car" && <Garage data={data} life={life} commit={commit} />}
+            {tab === "People" && <People life={life} commit={commit} />}
+            {tab === "Activities" && <Activities data={data} life={life} commit={commit} />}
+            {tab === "Outdoors" && <Outdoors data={data} life={life} commit={commit} />}
+            {tab === "Health" && <Health life={life} commit={commit} />}
+          </div>
+        </section>
+      </div>
       <Sources data={data} />
     </div>
   );
 }
 
 // ------------------------------------------------------------------ panels
+function Decision({ data, life, commit }: { data: GameData; life: Life; commit: (r: Result) => void }) {
+  const p = life.pending!;
+  return (
+    <div className="card mb-3 border-gold p-4" data-testid="decision" role="region" aria-label="Decision">
+      <p className="eyebrow">Decision</p>
+      <p className="mt-1 font-serif text-xl">{p.title}</p>
+      <p className="mt-1 text-sm text-ink-soft">{p.text}</p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {p.choices.map((c, i) => (
+          <ActionButton key={i} label={c.label} cost={c.cost || undefined} usesAction={false} reason={choiceBlocked(life, i)} onClick={() => commit(resolveEvent(data, life, i))} testId="choice" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const STAT_LABELS: Record<keyof Stats, string> = { vitality: "Vitality", mood: "Mood", smarts: "Smarts", drive: "Drive", charisma: "Charisma" };
-const statColor = (v: number) => (v < 30 ? "bg-danger" : v < 55 ? "bg-warn" : "bg-mint");
 function StatBars({ stats }: { stats: Stats }) {
   return (
     <div className="card p-4" data-testid="stats">
       {(Object.keys(STAT_LABELS) as (keyof Stats)[]).map((k) => (
         <div key={k} className="mb-2 last:mb-0">
-          <div className="flex justify-between text-xs"><span className="text-ink-soft">{STAT_LABELS[k]}</span><span>{stats[k]}</span></div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-navy-700" role="meter" aria-valuenow={stats[k]} aria-valuemin={0} aria-valuemax={100} aria-label={STAT_LABELS[k]}>
-            <div className={`h-full rounded-full ${statColor(stats[k])}`} style={{ width: `${stats[k]}%` }} />
-          </div>
+          <div className="mb-1 flex justify-between text-xs"><span className="text-ink-soft">{STAT_LABELS[k]}</span><span>{stats[k]}</span></div>
+          <Bar value={stats[k]} label={STAT_LABELS[k]} />
         </div>
       ))}
     </div>
@@ -258,7 +365,7 @@ function MiniStats({ stats }: { stats: Stats }) {
         <div key={k} className="text-center">
           <div className="text-[10px] text-muted">{STAT_LABELS[k]}</div>
           <div className="text-sm font-semibold">{stats[k]}</div>
-          <div className="mx-1 h-1 overflow-hidden rounded-full bg-navy-700"><div className={`h-full ${statColor(stats[k])}`} style={{ width: `${stats[k]}%` }} /></div>
+          <div className="mx-1"><Bar value={stats[k]} label={STAT_LABELS[k]} /></div>
         </div>
       ))}
     </div>
@@ -276,7 +383,7 @@ function Status({ life }: { life: Life }) {
       {life.study && <Row k="Studying" v={`${life.study.label} · ${life.study.yearsLeft} yr left`} />}
       <Row k="Home" v={h.kind === "parents" ? "With parents" : h.kind === "temp" ? `${h.label}${h.monthlyRent ? ` · ${fmtMoney(h.monthlyRent)}/mo` : ""}` : `${BEDROOMS[h.bedrooms]?.label ?? "Apartment"} · ${fmtMoney(h.monthlyRent)}/mo${h.roommate ? " (your half)" : ""}`} />
       <Row k="Car" v={life.car ? life.car.name : "No car"} />
-      <Row k="Lifestyle" v={life.lifestyle} />
+      {life.recurring.length > 0 && <Row k="Ongoing" v={life.recurring.map((r) => r.label).join(", ")} />}
       {life.conditions.length > 0 && <Row k="Health" v={life.conditions.join(", ")} />}
     </div>
   );
@@ -286,7 +393,6 @@ function LifeLog({ life }: { life: Life }) {
   const byYear = useMemo(() => {
     const groups: { age: number; year: number; items: Life["log"] }[] = [];
     for (const e of life.log) {
-      if (e.text.startsWith("— ")) continue;
       const g = groups[groups.length - 1];
       if (g && g.year === e.year) g.items.push(e);
       else groups.push({ age: e.age, year: e.year, items: [e] });
@@ -299,9 +405,7 @@ function LifeLog({ life }: { life: Life }) {
         <li key={`${g.age}-${g.year}`} className="card p-3">
           <p className="text-xs font-semibold text-gold">Age {g.age} · {g.year}</p>
           <ul className="mt-1 flex flex-col gap-1 text-sm">
-            {g.items.map((e, i) => (
-              <li key={i} className={e.tone === "bad" ? "text-danger" : e.tone === "good" ? "text-mint" : "text-ink-soft"}>{e.text}</li>
-            ))}
+            {g.items.map((e, i) => <li key={i} className={e.tone === "bad" ? "text-danger" : e.tone === "good" ? "text-mint" : "text-ink-soft"}>{e.text}</li>)}
           </ul>
         </li>
       ))}
@@ -322,7 +426,7 @@ function StatementTable({ s, title }: { s: Statement; title: string }) {
   return (
     <div className="card p-4 text-sm" data-testid="statement">
       <p className="font-serif text-lg">{title}</p>
-      <p className="text-xs text-muted">{s.metroName} · living-cost index {s.costIndex} (estimate) · age {s.age}</p>
+      <p className="text-xs text-muted">{s.metroName} · living-cost index {s.costIndex} (estimate) · age {s.age} · inflation {fmtPct(s.economy.inflation)}, unemployment {fmtPct(s.economy.unemployment)}{s.economy.like ? ` (like ${s.economy.like})` : ""}</p>
       <div className="mt-2"><Row k="Cash on January 1" v={fmtMoney(s.opening)} strong /></div>
       {groups.map(([name, lines]) => lines.length > 0 && (
         <div key={name} className="mt-2">
@@ -335,6 +439,7 @@ function StatementTable({ s, title }: { s: Statement; title: string }) {
         <Row k={`Student loans (${fmtPct(s.rates.student)})`} v={`${fmtMoney(s.loans.student)}${s.interest.student ? ` · +${fmtMoney(s.interest.student)} interest` : ""}`} />
         <Row k={`Credit cards (${fmtPct(s.rates.card)} APR)`} v={`${fmtMoney(s.loans.card)}${s.interest.card ? ` · +${fmtMoney(s.interest.card)} interest` : ""}`} />
         <Row k={`Car loan (${fmtPct(s.rates.car)})`} v={`${fmtMoney(s.loans.car)}${s.interest.car ? ` · +${fmtMoney(s.interest.car)} interest` : ""}`} />
+        <Row k="Net worth" v={fmtMoney(s.netWorth)} strong />
       </div>
     </div>
   );
@@ -345,6 +450,7 @@ function MoneyTab({ life, preview, commit }: { life: Life; preview: Statement | 
   const shown = history.find((s) => s.year === pick) ?? history[0];
   return (
     <div className="flex flex-col gap-4" data-testid="money">
+      <MoneyChart statements={life.statements} />
       <div className="card p-4 text-sm">
         <p className="font-serif text-lg">How you handle money</p>
         <p className="mt-2 text-xs text-muted">Lifestyle: the share you spend of what is left after taxes, rent, needs, car, tuition and minimum payments. It grows with income.</p>
@@ -365,14 +471,13 @@ function MoneyTab({ life, preview, commit }: { life: Life; preview: Statement | 
             </button>
           ))}
         </div>
+        <p className="mt-3 text-xs text-muted">Prices and wages follow the economy: since 2026 prices are up {fmtPct(life.economy.price - 1)} and wages {fmtPct(life.economy.wage - 1)}.</p>
       </div>
       {preview && <StatementTable s={preview} title={`Forecast for ${life.year} (if nothing unexpected happens)`} />}
       {shown && (
         <div>
           <div className="mb-2 flex flex-wrap gap-1">
-            {history.slice(0, 12).map((s) => (
-              <button key={s.year} type="button" onClick={() => setPick(s.year)} className={`chip ${s.year === shown.year ? "border-gold text-gold" : ""}`}>{s.year}</button>
-            ))}
+            {history.slice(0, 15).map((s) => <button key={s.year} type="button" onClick={() => setPick(s.year)} className={`chip ${s.year === shown.year ? "border-gold text-gold" : ""}`}>{s.year}</button>)}
           </div>
           <StatementTable s={shown} title={`Statement for ${shown.year}`} />
         </div>
@@ -401,34 +506,34 @@ function Jobs({ data, life, commit }: TabProps) {
           <div className="mt-3 flex flex-wrap gap-2">
             <ActionButton label="Work harder" reason={act} onClick={() => commit(workHarder(life))} />
             <ActionButton label="Ask for a raise" reason={act} onClick={() => commit(askForRaise(life))} />
-            <ActionButton label="Quit" usesAction={false} reason={null} onClick={() => commit(quitJob(life))} />
-            {life.age >= 62 && <ActionButton label="Retire" usesAction={false} reason={null} onClick={() => commit(retire(life))} />}
+            <ActionButton label="Quit" usesAction={false} reason={blocked(life, 0, false)} onClick={() => commit(quitJob(life))} />
+            {life.age >= 62 && <ActionButton label="Retire" usesAction={false} reason={blocked(life, 0, false)} onClick={() => commit(retire(life))} />}
           </div>
         </div>
       )}
-      {!life.job && life.age >= 62 && !life.retirementIncome && <div className="mb-4"><ActionButton label="Claim Social Security" usesAction={false} reason={null} onClick={() => commit(retire(life))} /></div>}
+      {!life.job && life.age >= 62 && !life.retirementIncome && <div className="mb-4"><ActionButton label="Claim Social Security" usesAction={false} reason={blocked(life, 0, false)} onClick={() => commit(retire(life))} /></div>}
       <div className="card mb-4 flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-medium">Side gig</p>
-          <p className="text-xs text-muted">{life.car && life.age >= 21 ? "Drive for Uber / DoorDash: about $3,000–6,000" : "Deliver for DoorDash: about $1,200–2,500"}, taxed as self-employment</p>
+          <p className="text-xs text-muted">{life.car && life.age >= 21 ? `Drive for Uber / DoorDash: about ${fmtMoney(wx(life, 3000))}–${fmtMoney(wx(life, 6000))}` : `Deliver for DoorDash: about ${fmtMoney(wx(life, 1200))}–${fmtMoney(wx(life, 2500))}`}, taxed as self-employment</p>
         </div>
         <ActionButton label="Work a side gig" reason={act} onClick={() => commit(sideGig(life))} testId="side-gig" />
       </div>
-      <p className="mb-3 text-xs text-muted">Big employers in {m.name}: {m.employers.map((e) => e.name).join(" · ")}</p>
+      <p className="mb-3 text-xs text-muted">Big employers in {m.name}: {m.employers.map((e) => e.name).join(" · ")}. Job market: unemployment {fmtPct(life.economy.unemployment)}.</p>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input className="field sm:max-w-xs" placeholder="Search jobs in this city" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search jobs" />
         <label className="flex items-center gap-2 text-sm text-ink-soft">
           <input type="checkbox" checked={qualified} onChange={(e) => setQualified(e.target.checked)} /> Only jobs I qualify for
         </label>
       </div>
-      <p className="mt-2 text-xs text-muted">Pay: real {m.name} wages (BLS OEWS May 2024). Requirements: BLS entry education plus Florida licenses and minimum ages where they apply. A new job pays from the month you start (now: {MONTHS[monthOf(life)]}).</p>
+      <p className="mt-2 text-xs text-muted">Pay: real {m.name} wages (BLS OEWS May 2024{life.economy.wage > 1.001 ? `, grown ${fmtPct(life.economy.wage - 1)} with the economy since 2026` : ""}). A new job pays from the month you start (now: {MONTHS[monthOf(life)]}) and takes free time.</p>
       <ul className="mt-3 flex flex-col gap-2">
         {list.map(({ j, c }) => (
           <li key={j.soc} className="card flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between" data-testid="job-row">
             <div className="min-w-0">
               <p className="font-medium">{j.title}</p>
               <p className="text-xs text-muted">
-                Median {fmtMoney(j.wage.p50)} · range {fmtMoney(j.wage.p10)}–{fmtMoney(j.wage.p90)} · {EDUCATION_LABELS[j.education]}
+                Median {fmtMoney(wx(life, j.wage.p50))} · range {fmtMoney(wx(life, j.wage.p10))}–{fmtMoney(wx(life, j.wage.p90))} · {EDUCATION_LABELS[j.education]}
                 {j.experienceYears ? ` · ${j.experienceYears}+ yrs experience` : ""} · {j.employment.toLocaleString("en-US")} employed here
               </p>
             </div>
@@ -456,7 +561,7 @@ function School({ life, commit }: { life: Life; commit: (r: Result) => void }) {
               <p className="text-xs text-muted">
                 {p.credential ? `→ ${CREDENTIAL_LABELS[p.credential]}` : p.target !== undefined ? `→ ${EDUCATION_LABELS[p.target]}` : ""}
                 {p.target !== undefined && p.credential ? ` + ${EDUCATION_LABELS[p.target]}` : ""} · {p.years} yr · ~{fmtMoney(p.tuition)}/yr (estimate)
-                {p.exam ? ` · ends with the ${p.exam.name}` : ""}{p.partTime ? " · can be done while working" : ""}
+                {p.exam ? ` · ends with the ${p.exam.name}` : ""}{p.partTime ? " · part-time (10 h/week)" : " · full-time (30 h/week)"}
                 {life.brightFutures && p.kind === "degree" && (p.target ?? 0) <= 5 ? " · Bright Futures covers tuition" : ""}
                 {p.requires.minSmarts ? " · competitive admission" : ""}
               </p>
@@ -473,13 +578,13 @@ function School({ life, commit }: { life: Life; commit: (r: Result) => void }) {
         <div className="card p-4">
           <p className="font-serif text-lg">{life.study.label}</p>
           <p className="text-sm text-ink-soft">{life.study.yearsLeft} year(s) left · {fmtMoney(life.study.tuitionPerYear)}/yr{life.study.exam ? ` · exam: ${life.study.exam.name}` : ""}</p>
-          <div className="mt-3"><ActionButton label="Drop out" usesAction={false} reason={null} onClick={() => commit(dropOut(life))} /></div>
+          <div className="mt-3"><ActionButton label="Drop out" usesAction={false} reason={blocked(life, 0, false)} onClick={() => commit(dropOut(life))} /></div>
         </div>
       )}
       {life.credentials.length > 0 && <p className="mt-3 text-sm text-mint">Your licenses: {life.credentials.map((c) => CREDENTIAL_LABELS[c]).join(" · ")}</p>}
       {section("Degrees", all.filter((p) => p.kind === "degree"))}
       {section("Career training and licenses", all.filter((p) => p.kind === "training"))}
-      <p className="mt-3 text-xs text-muted">Full-time programs hurt work performance; part-time ones don&apos;t. Federal student loans are deferred while you are in a degree program. Costs are estimates until College Scorecard data is added.</p>
+      <p className="mt-3 text-xs text-muted">Full-time programs leave less free time and hurt work performance. Federal student loans are deferred while you are in a degree program. Costs are estimates until College Scorecard data is added.</p>
     </div>
   );
 }
@@ -490,40 +595,34 @@ function HomeTab({ data, life, commit }: TabProps) {
   const [housing, setHousing] = useState<MoveHousing>("studio");
   const act = blocked(life, 0);
   const h = life.home;
-  const share = Math.round(m.rent.br2 / 2);
+  const share = Math.round(rentOf(life, m, "br2") / 2);
   const shareCheck = rentCheck(life, share);
   return (
     <div data-testid="home">
       {h.kind === "temp" && <p className="card mb-4 p-3 text-sm text-warn">You are living in temporary housing: {h.label}. Rent a place when you qualify.</p>}
       <h3 className="font-serif text-xl">Rent in {m.name}</h3>
-      <p className="text-xs text-muted">HUD Fair Market Rents FY2026 (rent + utilities, ~40th percentile). Landlords want income of 3× rent or a year saved, plus deposit + first month. The deposit comes back when you leave (minus wear).</p>
+      <p className="text-xs text-muted">HUD Fair Market Rents FY2026 (rent + utilities, ~40th percentile){life.economy.price > 1.001 ? `, up ${fmtPct(life.economy.price - 1)} with prices since 2026` : ""}. Landlords want income of 3× rent or a year saved, plus deposit + first month. The deposit comes back when you leave (minus wear).</p>
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {BEDROOMS.map((b) => {
-          const monthly = m.rent[b.key];
+          const monthly = rentOf(life, m, b.key);
           const c = rentCheck(life, monthly);
           const current = h.kind === "rent" && h.bedrooms === b.bedrooms && !h.roommate;
           return (
             <li key={b.key} className="card flex flex-col gap-2 p-3">
-              <div>
-                <p className="font-medium">{b.label}</p>
-                <p className="text-xs text-muted">{fmtMoney(monthly)}/month · deposit {fmtMoney(monthly)}</p>
-              </div>
+              <div><p className="font-medium">{b.label}</p><p className="text-xs text-muted">{fmtMoney(monthly)}/month · deposit {fmtMoney(monthly)}</p></div>
               {current ? <span className="chip self-start">Current</span> : <ActionButton label="Rent" aria={`Rent a ${b.label}`} cost={monthly} reason={c.ok ? act : c.reason!} onClick={() => commit(rentHome(data, life, b.bedrooms))} />}
             </li>
           );
         })}
         <li className="card flex flex-col gap-2 p-3">
-          <div>
-            <p className="font-medium">2-bedroom with a roommate</p>
-            <p className="text-xs text-muted">Your half: {fmtMoney(share)}/month · deposit {fmtMoney(share)}</p>
-          </div>
+          <div><p className="font-medium">2-bedroom with a roommate</p><p className="text-xs text-muted">Your half: {fmtMoney(share)}/month · deposit {fmtMoney(share)}</p></div>
           {h.kind === "rent" && h.roommate ? <span className="chip self-start">Current</span> : <ActionButton label="Find a roommate" cost={share} reason={shareCheck.ok ? act : shareCheck.reason!} onClick={() => commit(rentHome(data, life, 2, true))} testId="roommate" />}
         </li>
       </ul>
       {h.kind !== "parents" && <div className="mt-3"><ActionButton label="Move back in with parents" reason={act} onClick={() => commit(moveBackHome(life))} /></div>}
 
       <h3 className="mt-8 font-serif text-xl">Move to another city</h3>
-      <p className="text-xs text-muted">Movers about {fmtMoney(ASSUME.movingCost)} (estimate). You leave your job and school, so landlords judge you on savings.</p>
+      <p className="text-xs text-muted">Movers about {fmtMoney(px(life, ASSUME.movingCost))} (estimate). You leave your job and school, so landlords judge you on savings.</p>
       <fieldset className="mt-2 flex flex-wrap gap-1">
         <legend className="mb-1 text-xs text-muted">Where you&apos;ll stay at first</legend>
         {([["studio", "Studio"], ["roommate", "Roommate"], ["motel", "Extended-stay motel"], ["couch", "Friend's couch"]] as [MoveHousing, string][]).map(([k, label]) => (
@@ -537,7 +636,7 @@ function HomeTab({ data, life, commit }: TabProps) {
             <li key={x.slug} className="card flex flex-col gap-2 p-3">
               <div className="min-w-0">
                 <p className="font-medium">{x.name}</p>
-                <p className="text-xs text-muted">{q.label}{q.monthly ? ` · ${fmtMoney(q.monthly)}/mo` : ""} · 1BR {fmtMoney(x.rent.br1)} · hurricanes {Math.round(x.hurricaneAnnualProbability * 100)}%/yr</p>
+                <p className="text-xs text-muted">{q.label}{q.monthly ? ` · ${fmtMoney(q.monthly)}/mo` : ""} · 1BR {fmtMoney(rentOf(life, x, "br1"))} · hurricanes {Math.round(x.hurricaneAnnualProbability * 100)}%/yr</p>
               </div>
               <ActionButton label={`Move to ${x.name}`} cost={q.cost} reason={q.ok ? act : q.reason!} onClick={() => commit(moveCity(data, life, x.slug, housing))} />
             </li>
@@ -556,13 +655,11 @@ function Garage({ data, life, commit }: TabProps) {
       {life.car ? (
         <div className="card mb-4 p-4">
           <p className="font-serif text-lg">{life.car.name}</p>
-          <p className="text-sm text-ink-soft">
-            Worth about {fmtMoney(life.car.value)}{life.car.loan > 0 ? ` · loan balance ${fmtMoney(life.car.loan)} (${fmtMoney(life.car.annualPayment / 12)}/month)` : " · paid off"}
-          </p>
-          <div className="mt-3"><ActionButton label="Sell it" usesAction={false} reason={null} onClick={() => commit(sellCar(data, life))} /></div>
+          <p className="text-sm text-ink-soft">Worth about {fmtMoney(life.car.value)}{life.car.loan > 0 ? ` · loan balance ${fmtMoney(life.car.loan)} (${fmtMoney(life.car.annualPayment / 12)}/month)` : " · paid off"}</p>
+          <div className="mt-3"><ActionButton label="Sell it" usesAction={false} reason={blocked(life, 0, false)} onClick={() => commit(sellCar(data, life))} /></div>
         </div>
       ) : (
-        <p className="mb-4 text-sm text-ink-soft">No car. In Florida that means buses, rides and rental cars for trips (about {fmtMoney(ASSUME.noCarTransport)}/yr plus the cost of each outing).</p>
+        <p className="mb-4 text-sm text-ink-soft">No car. In Florida that means buses, rides and rental cars for trips.</p>
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted">Pay with</span>
@@ -575,14 +672,48 @@ function Garage({ data, life, commit }: TabProps) {
           return (
             <li key={c.id} className="card flex flex-col gap-1 p-3" data-testid="car">
               <p className="font-medium">{c.name}</p>
-              <p className="text-xs text-muted">{fmtMoney(c.price)} · {fmtMoney(q.total)} with tax and fees{q.tradeIn ? ` · trade-in ${fmtMoney(q.tradeIn)}` : ""}</p>
+              <p className="text-xs text-muted">{fmtMoney(q.price)} · {fmtMoney(q.total)} with tax and fees{q.tradeIn ? ` · trade-in ${fmtMoney(q.tradeIn)}` : ""}</p>
               <p className="text-xs text-ink-soft">{financed ? `${fmtMoney(q.down)} down + ${fmtMoney(q.monthly)}/month · ` : ""}insurance + gas ~{fmtMoney(q.yearlyRunning)}/yr</p>
               <ActionButton label="Buy" aria={`Buy ${c.name}`} cost={financed ? q.down : q.cashNeeded} reason={carCheck(data, life, c.id, financed)} onClick={() => commit(buyCar(data, life, c.id, financed))} />
             </li>
           );
         })}
       </ul>
-      <p className="mt-3 text-xs text-muted">Prices are approximate 2026 starting prices; insurance and running costs are estimates (Florida insurance is among the priciest in the US; drivers under 25 pay more).</p>
+      <p className="mt-3 text-xs text-muted">Prices are approximate 2026 starting prices grown with inflation; insurance and running costs are estimates (Florida insurance is among the priciest in the US; drivers under 25 pay more).</p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ people
+function People({ life, commit }: { life: Life; commit: (r: Result) => void }) {
+  const act = blocked(life, 0);
+  return (
+    <div data-testid="people">
+      <p className="mb-3 text-xs text-muted">Your family. Their jobs and pay are real occupations in your city. Closeness fades if you don&apos;t spend time together.</p>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {life.people.map((p) => (
+          <li key={p.id} className="card flex flex-col gap-2 p-3" data-testid="person">
+            <div>
+              <p className="font-medium">{p.name} <span className="text-xs text-muted">· {relation(p).replace("Your ", "")}{p.alive ? `, ${ageOf(life, p)}` : ""}</span></p>
+              {p.alive ? (
+                <p className="text-xs text-muted">{p.job ? `${p.job.title} · ${fmtMoney(p.job.salary)}/yr` : ageOf(life, p) >= 66 ? "Retired" : "Not working"}{p.conditions.length ? ` · ${p.conditions.join(", ")}` : ""}</p>
+              ) : (
+                <p className="text-xs text-muted">Died in {p.deathYear} at {(p.deathYear ?? life.year) - p.birthYear}, of {p.causeOfDeath}.</p>
+              )}
+            </div>
+            {p.alive && (
+              <>
+                <div className="text-[11px] text-ink-soft"><span>Closeness {p.closeness}</span><Bar value={p.closeness} label={`Closeness with ${firstName(p)}`} /></div>
+                <div className="text-[11px] text-ink-soft"><span>Health {p.vitality}</span><Bar value={p.vitality} label={`${firstName(p)}'s health`} /></div>
+                <div className="flex flex-wrap gap-2">
+                  <ActionButton label="Spend time together" aria={`Spend time with ${firstName(p)}`} reason={act} onClick={() => commit(spendTimeWith(life, p.id))} />
+                  <ActionButton label="Ask for money" aria={`Ask ${firstName(p)} for money`} usesAction={false} reason={askBlocked(life, p)} onClick={() => commit(askForMoney(life, p.id))} />
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -607,9 +738,7 @@ function ActivityCard({ a, life, onGo }: { a: GameActivity; life: Life; onGo: ()
             <p className="mt-1">{a.summary}</p>
           </details>
         )}
-        <div className="mt-auto pt-1">
-          <ActionButton label="Go" aria={`Visit ${a.name}`} cost={q.total} reason={blocked(life, q.total)} onClick={onGo} />
-        </div>
+        <div className="mt-auto pt-1"><ActionButton label="Go" aria={`Visit ${a.name}`} cost={q.total} reason={blocked(life, q.total)} onClick={onGo} /></div>
       </div>
     </li>
   );
@@ -640,15 +769,11 @@ function Activities({ data, life, commit }: TabProps) {
       {groups.map(([t, items]) => (
         <section key={t}>
           <h3 className="mt-6 font-serif text-xl capitalize">{t}</h3>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {items.map((a) => <ActivityCard key={a.slug} a={a} life={life} onGo={() => commit(doActivity(data, life, a.slug))} />)}
-          </ul>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">{items.map((a) => <ActivityCard key={a.slug} a={a} life={life} onGo={() => commit(doActivity(data, life, a.slug))} />)}</ul>
         </section>
       ))}
       <h3 className="mt-8 font-serif text-xl">Trips: national parks and protected areas</h3>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-        {m.trips.map((a) => <ActivityCard key={a.slug} a={a} life={life} onGo={() => commit(doActivity(data, life, a.slug))} />)}
-      </ul>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">{m.trips.map((a) => <ActivityCard key={a.slug} a={a} life={life} onGo={() => commit(doActivity(data, life, a.slug))} />)}</ul>
     </div>
   );
 }
@@ -660,6 +785,7 @@ function Outdoors({ data, life, commit }: TabProps) {
   const exempt = licenseExempt(life);
   const safetyNeeded = life.birthYear > data.hunterSafetyBornAfter && !life.hunterSafety;
   const lifeList = Object.entries(life.lifeList).sort((a, b) => b[1] - a[1]);
+  const hsCost = px(life, ASSUME.hunterSafetyCourse);
   return (
     <div data-testid="outdoors">
       <div className="card p-4 text-sm">
@@ -671,11 +797,12 @@ function Outdoors({ data, life, commit }: TabProps) {
             {data.licenses.map((x) => {
               const owned = x.grants.every((g) => hasLicense(life, g));
               const needsSafety = x.grants.includes("hunting") && safetyNeeded;
+              const cost = licensePrice(life, x);
               return (
                 <li key={x.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-ink-soft">{x.label}{x.note ? <span className="text-xs text-muted"> — {x.note}</span> : null}</span>
                   {owned ? <span className="chip self-start border-mint text-mint">✓ {life.year}</span> : (
-                    <ActionButton label={x.cost ? "Buy" : "Get"} aria={`Get ${x.label}`} cost={x.cost} usesAction={false} reason={needsSafety ? "Take hunter safety first" : blocked(life, x.cost, false)} onClick={() => commit(buyLicense(data, life, x.id))} />
+                    <ActionButton label={x.cost ? "Buy" : "Get"} aria={`Get ${x.label}`} cost={cost} usesAction={false} reason={needsSafety ? "Take hunter safety first" : blocked(life, cost, false)} onClick={() => commit(buyLicense(data, life, x.id))} />
                   )}
                 </li>
               );
@@ -684,7 +811,7 @@ function Outdoors({ data, life, commit }: TabProps) {
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {life.hunterSafety ? <span className="chip border-mint text-mint">Hunter safety ✓</span> : safetyNeeded ? (
-            <ActionButton label="Take hunter safety course" cost={ASSUME.hunterSafetyCourse} reason={blocked(life, ASSUME.hunterSafetyCourse)} onClick={() => commit(takeHunterSafety(life))} />
+            <ActionButton label="Take hunter safety course" cost={hsCost} reason={blocked(life, hsCost)} onClick={() => commit(takeHunterSafety(life))} />
           ) : null}
         </div>
         <p className="mt-2 text-xs text-muted">FWC resident prices. Under 16 and 65+ are exempt. A charter boat&apos;s license covers its customers. Hunter safety is required if born after {data.hunterSafetyBornAfter}.</p>
@@ -728,11 +855,11 @@ function Outdoors({ data, life, commit }: TabProps) {
 // ------------------------------------------------------------------ health
 function Health({ life, commit }: { life: Life; commit: (r: Result) => void }) {
   const items: { label: string; run: () => Result; hint: string; cost: number; extra?: string | null }[] = [
-    { label: "Work out", run: () => workout(life), hint: "+Vitality", cost: ASSUME.gymCost },
+    { label: "Work out", run: () => workout(life), hint: "+Vitality", cost: gymCost(life) },
     { label: "See a doctor", run: () => seeDoctor(life), hint: life.job ? "Copay with your employer's insurance" : "No insurance: full price", cost: doctorCost(life) },
     { label: "Study on your own", run: () => study(life), hint: "+Smarts", cost: 0 },
     { label: "Hang out with friends", run: () => socialize(life), hint: "+Charisma, +Mood", cost: 0 },
-    { label: "Night out", run: () => nightOut(life), hint: "Fun; risky if you drive home", cost: ASSUME.nightOutCost, extra: life.age < 21 ? "Florida's drinking age is 21" : null },
+    { label: "Night out", run: () => nightOut(life), hint: "Fun; risky if you drive home", cost: nightOutCost(life), extra: life.age < 21 ? "Florida's drinking age is 21" : null },
   ];
   return (
     <ul className="grid gap-2 sm:grid-cols-2" data-testid="health">
@@ -747,7 +874,7 @@ function Health({ life, commit }: { life: Life; commit: (r: Result) => void }) {
 }
 
 // ------------------------------------------------------------------ end
-function Obituary({ data, life, onRestart }: { data: GameData; life: Life; onRestart: () => void }) {
+function Obituary({ data, life, onMenu }: { data: GameData; life: Life; onMenu: () => void }) {
   const m = metroOf(data, life);
   const jobs = life.log.filter((e) => e.text.startsWith("Hired!")).length;
   return (
@@ -766,7 +893,8 @@ function Obituary({ data, life, onRestart }: { data: GameData; life: Life; onRes
         <Row k="Species on life list" v={String(Object.keys(life.lifeList).length)} />
         <Row k="Arrests / tickets" v={`${life.record.arrests} / ${life.record.tickets}`} />
       </div>
-      <button type="button" className="btn-primary mt-6 min-h-12 px-8" onClick={onRestart} data-testid="new-life-button">Live another life</button>
+      <div className="mt-6"><MoneyChart statements={life.statements} /></div>
+      <button type="button" className="btn-primary mt-6 min-h-12 px-8" onClick={onMenu} data-testid="new-life-button">Your lives</button>
       <h2 className="mt-10 font-serif text-2xl">The story</h2>
       <div className="mt-3"><LifeLog life={life} /></div>
     </div>
@@ -777,7 +905,7 @@ function Sources({ data }: { data: GameData }) {
   return (
     <footer className="mt-10 border-t border-line pt-4 text-xs text-muted">
       <p>Real data: {data.sources.map((s, i) => <span key={s.url}>{i ? " · " : ""}<a href={s.url} target="_blank" rel="noreferrer">{s.label}</a></span>)}.</p>
-      <p className="mt-1">Event odds, living costs, tuition, travel costs and stat effects are game estimates. Your life is saved in this browser only.</p>
+      <p className="mt-1">Event odds, living costs, tuition, travel costs and stat effects are game estimates. Lives are saved in this browser (export them to keep a copy).</p>
     </footer>
   );
 }

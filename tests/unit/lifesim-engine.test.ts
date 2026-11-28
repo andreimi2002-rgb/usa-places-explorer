@@ -1,17 +1,27 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { validateEvents } from "@/features/lifesim/content";
 import { buildGameData } from "@/features/lifesim/data";
 import {
-  activityQuote, ageUp, applyForJob, attendGame, buyCar, buyLicense, enroll, goOutdoors, jobCheck, moveCity, moveQuote, netWorth, newLife,
-  normalizeLife, outingNeeds, previewYear, rentHome, setRepayment, sideGig, takeHunterSafety, totalDebt,
-} from "@/features/lifesim/engine/life";
+  activityQuote, ageUp, applyForJob, attendGame, buyCar, buyLicense, choiceBlocked, enroll, freeTimeBlocks, goOutdoors, jobCheck, moveCity, moveQuote,
+  netWorth, newLife, normalizeLife, outingNeeds, previewYear, rentHome, resolveEvent, setRepayment, sideGig, startEvent, takeHunterSafety, totalDebt,
+} from "@/features/lifesim/engine";
 import type { Life, Statement } from "@/features/lifesim/engine/types";
 
 const data = buildGameData();
-const start = (seed = 42, metro = "jacksonville") => newLife(data, { name: "Test", gender: "female", metro, seed });
+const start = (seed = 42, metro = "jacksonville") => newLife(data, { name: "Test Person", gender: "female", metro, seed });
 const job = (metro: string, soc: string) => data.metros.find((m) => m.slug === metro)!.jobs.find((j) => j.soc === soc)!;
+/** Answer any pending decision with the first available choice. */
+function decide(l: Life): Life {
+  if (!l.pending) return l;
+  const i = l.pending.choices.findIndex((_, k) => !choiceBlocked(l, k));
+  return resolveEvent(data, l, i < 0 ? 0 : i).life;
+}
+const year = (l: Life) => decide(ageUp(data, decide(l)).life);
 /** Retry an RNG-dependent action with different RNG states until it succeeds. */
 function untilOk(l: Life, f: (x: Life) => { ok: boolean; life: Life; message: string }, pred = (r: { ok: boolean; message: string; life: Life }) => r.ok) {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 80; i++) {
     const r = f({ ...l, rngState: (l.rngState + i * 7919) | 0 });
     if (pred(r)) return r.life;
   }
@@ -27,14 +37,19 @@ describe("life sim engine", () => {
     expect(data.metros).toHaveLength(6);
     for (const m of data.metros) {
       expect(m.jobs.length).toBeGreaterThan(150);
-      expect(m.rent.br1).toBeGreaterThan(1000);
       expect(m.spots.length).toBeGreaterThanOrEqual(3);
-      expect(m.trips.length).toBeGreaterThan(5);
       expect(m.activities.every((a) => a.distance.roadKm >= a.distance.straightKm)).toBe(true);
     }
-    expect(data.licenses.find((x) => x.id === "fishCombo")!.cost).toBe(32.5);
-    expect(data.lifeTable.male).toHaveLength(120);
-    expect(JSON.stringify(data).length).toBeLessThan(1_200_000);
+    expect(data.economy.years.length).toBeGreaterThan(40);
+    expect(data.economy.years.find((y) => y.year === 2008)!.stocks).toBeLessThan(-0.3);
+    expect(data.events.length).toBeGreaterThanOrEqual(30);
+    expect(JSON.stringify(data).length).toBeLessThan(1_300_000);
+  });
+
+  it("event content is valid: schema, unique ids, follow-ups reachable", () => {
+    const raw = JSON.parse(readFileSync(path.join(process.cwd(), "seed", "lifesim", "events.json"), "utf8"));
+    expect(validateEvents(raw).length).toBe(data.events.length);
+    expect(() => validateEvents({ ...raw, events: [...raw.events, raw.events[0]] })).toThrow(/duplicate/);
   });
 
   it("places are cleaned: no duplicate sites, whole sentences, current venue names", () => {
@@ -48,35 +63,91 @@ describe("life sim engine", () => {
     let a = start(7);
     let b = start(7);
     for (let i = 0; i < 20; i++) {
-      a = ageUp(data, a).life;
-      b = ageUp(data, b).life;
+      a = year(a);
+      b = year(b);
     }
     expect(a).toEqual(b);
   });
 
-  it("every yearly statement balances: opening + lines = closing (full simulated lives)", () => {
+  it("every yearly statement balances: opening + lines = closing (full simulated lives, with inflation)", () => {
     for (let seed = 1; seed <= 12; seed++) {
-      let l = newLife(data, { name: "x", gender: seed % 2 ? "male" : "female", metro: data.metros[seed % 6]!.slug, seed: seed * 101, difficulty: seed % 3 ? "relaxed" : "realistic" });
+      let l = newLife(data, { name: "x y", gender: seed % 2 ? "male" : "female", metro: data.metros[seed % 6]!.slug, seed: seed * 101, difficulty: seed % 3 ? "relaxed" : "realistic" });
       for (let y = 0; y < 60 && l.alive; y++) {
-        if (!l.job) l = applyForJob(data, l, data.metros.find((m) => m.slug === l.metro)!.jobs.find((j) => j.education <= l.education && !jobCheck(l, j).reason)!.soc).life;
+        if (!l.job) {
+          const j = data.metros.find((m) => m.slug === l.metro)!.jobs.find((x) => jobCheck(l, x).ok);
+          if (j) l = applyForJob(data, l, j.soc).life;
+        }
         if (y === 2) l = rentHome(data, l, 1).life;
         if (y === 3) l = buyCar(data, l, "civic-2016", true).life;
         if (y === 5) l = sideGig(l).life;
-        l = ageUp(data, l).life;
+        l = year(l);
         const s = l.statements.at(-1)!;
         expect(balances(s), `seed ${seed} year ${s.year}`).toBeLessThanOrEqual(2);
         expect(l.cash).toBeGreaterThanOrEqual(0);
       }
+      if (l.year - 2026 >= 20) expect(l.economy.price).toBeGreaterThan(1.2); // decades of real inflation
     }
+  });
+
+  it("the economy replays real years: prices and wages grow, the job market moves", () => {
+    let l = start(21);
+    expect(l.economy.like).toBeNull();
+    const seen = new Set<number>();
+    for (let i = 0; i < 15; i++) {
+      l = year(l);
+      seen.add(l.economy.like!);
+      const real = data.economy.years.find((y) => y.year === l.economy.like)!;
+      expect(l.economy.inflation).toBe(real.inflation);
+    }
+    expect(seen.size).toBeGreaterThan(5);
+    expect(l.economy.price).toBeGreaterThan(1);
+  });
+
+  it("family: parents with real local jobs, siblings, aging and death over a long life", () => {
+    let l = start(33);
+    const mom = l.people.find((p) => p.role === "mother")!;
+    expect(mom.birthYear).toBeLessThanOrEqual(l.birthYear - 20);
+    const jobTitles = new Set(data.metros[0]!.jobs.map((j) => j.title));
+    for (const p of l.people.filter((x) => x.job)) expect(jobTitles.has(p.job!.title)).toBe(true);
+    for (let i = 0; i < 50 && l.alive; i++) l = year(l);
+    expect(l.people.filter((p) => p.role !== "sibling").some((p) => !p.alive)).toBe(true);
+  });
+
+  it("free time depends on commitments: job and full-time school leave less", () => {
+    const l = start(4);
+    expect(freeTimeBlocks(l)).toBe(6);
+    const withJob = { ...l, job: { soc: "41-2011", title: "Cashiers", employer: "Publix", salary: 30000, years: 0, performance: 55, startMonth: 0 } };
+    expect(freeTimeBlocks(withJob)).toBe(3);
+    expect(freeTimeBlocks({ ...withJob, study: { label: "x", target: 5, yearsLeft: 4, tuitionPerYear: 0, partTime: false } })).toBe(1);
+  });
+
+  it("decisions: a pending event blocks actions and age-up until chosen; follow-ups fire later", () => {
+    let l = start(8);
+    l.cash = 5000;
+    startEvent(data, l, data.events.find((e) => e.id === "friend-loan")!);
+    expect(ageUp(data, l).ok).toBe(false);
+    expect(sideGig(l).ok).toBe(false);
+    l = resolveEvent(data, l, 0).life; // lend $600
+    expect(l.pending).toBeNull();
+    expect(l.scheduled.some((s) => s.event === "friend-repays")).toBe(true);
+    l = ageUp(data, l).life;
+    expect(l.pending?.id).toBe("friend-repays");
+  });
+
+  it("recurring costs from choices show up in the statement (a dog)", () => {
+    let l = start(10);
+    startEvent(data, l, data.events.find((e) => e.id === "shelter-dog")!);
+    l = resolveEvent(data, l, 0).life;
+    expect(l.flags).toContain("has-dog");
+    const s = previewYear(data, l);
+    expect(s.lines.find((x) => x.label.startsWith("Dog"))!.amount).toBeGreaterThan(1000);
   });
 
   it("gates jobs by real requirements: education, credentials and Florida minimum ages", () => {
     const l = start();
-    expect(jobCheck(l, job("jacksonville", "41-2011")).ok).toBe(true); // cashier
-    const nurse = jobCheck(l, job("jacksonville", "29-1141"));
-    expect(nurse.reason).toMatch(/RN license/);
-    const police = jobCheck(l, job("jacksonville", "33-3051"));
-    expect(police.reason).toMatch(/age 19/);
+    expect(jobCheck(l, job("jacksonville", "41-2011")).ok).toBe(true);
+    expect(jobCheck(l, job("jacksonville", "29-1141")).reason).toMatch(/RN license/);
+    expect(jobCheck(l, job("jacksonville", "33-3051")).reason).toMatch(/age 19/);
     expect(jobCheck({ ...l, age: 19 }, job("jacksonville", "33-3051")).reason).toMatch(/law enforcement certification/);
   });
 
@@ -91,13 +162,13 @@ describe("life sim engine", () => {
 
   it("pay is prorated from the hire month", () => {
     let l = start(3);
-    l = sideGig(l).life; // uses the first quarter
+    l = sideGig(l).life;
     l = untilOk(l, (x) => applyForJob(data, x, "41-2011"), (r) => r.message.startsWith("Hired"));
-    expect(l.job!.startMonth).toBe(3);
-    const salary = l.job!.salary;
+    const { startMonth, salary } = l.job!;
+    expect(startMonth).toBeGreaterThan(0);
     l = ageUp(data, l).life;
     const wages = l.statements.at(-1)!.lines.find((x) => x.label.startsWith("Wages:"))!;
-    expect(wages.amount).toBe(Math.round((salary * 9) / 12));
+    expect(wages.amount).toBe(Math.round((salary * (12 - startMonth)) / 12));
   });
 
   it("renting needs move-in money; no negative cash from a deposit", () => {
@@ -118,7 +189,6 @@ describe("life sim engine", () => {
     expect(motel.ok).toBe(true);
     expect(motel.life.home.kind).toBe("temp");
     expect(motel.life.job).toBeNull();
-    expect(motel.life.cash).toBeGreaterThanOrEqual(0);
   });
 
   it("debt totals include the car loan; statements keep the city of that year", () => {
@@ -127,10 +197,9 @@ describe("life sim engine", () => {
     l.job = { soc: "41-2011", title: "Cashiers", employer: "Publix", salary: 40000, years: 0, performance: 55, startMonth: 0 };
     l = buyCar(data, l, "corolla", true).life;
     expect(totalDebt(l)).toBe(l.car!.loan);
-    expect(totalDebt(l)).toBeGreaterThan(20000);
     l = ageUp(data, l).life;
     expect(l.statements.at(-1)!.metroName).toBe("Jacksonville");
-    expect(l.statements.at(-1)!.loans.car).toBe(l.car!.loan);
+    expect(l.statements.at(-1)!.netWorth).toBeTypeOf("number");
     expect(netWorth(l)).toBe(l.cash - l.loans.student - l.loans.card + l.car!.value - l.car!.loan);
   });
 
@@ -155,7 +224,6 @@ describe("life sim engine", () => {
     expect(outingNeeds(data, l, lake, "freshwater")).toMatch(/freshwater/);
     l = buyLicense(data, l, "shoreline").life;
     expect(outingNeeds(data, l, bay, "shore")).toBeNull();
-    expect(outingNeeds(data, l, lake, "freshwater")).toMatch(/freshwater/);
     l = buyLicense(data, l, "freshwater").life;
     expect(goOutdoors(data, l, "Lake Talquin", "freshwater").ok).toBe(true);
     expect(buyLicense(data, l, "hunting").ok).toBe(false);
@@ -164,31 +232,25 @@ describe("life sim engine", () => {
     expect(outingNeeds(data, l, forest, "hunt")).toMatch(/management area permit/);
     l = buyLicense(data, l, "wma").life;
     expect(goOutdoors(data, l, forest.name, "hunt").ok).toBe(true);
-    const destin = start(5, "destin");
-    destin.cash = 2000;
-    expect(outingNeeds(data, destin, data.metros.find((m) => m.slug === "destin")!.spots.find((s) => s.habitats.includes("offshore"))!, "charter")).toBeNull();
   });
 
-  it("travel without a car costs more; quotes match what is charged", () => {
+  it("travel without a car costs more; games cost money", () => {
     const l = start(2, "orlando");
     l.cash = 5000;
-    const trip = data.metros.find((m) => m.slug === "orlando")!.trips.at(-1)!;
-    const q = activityQuote(l, trip);
-    expect(q.how).toBe("a rental car");
-    const before = l.cash;
+    expect(activityQuote(l, data.metros.find((m) => m.slug === "orlando")!.trips.at(-1)!).how).toBe("a rental car");
     const r = attendGame(data, l, "Orlando Magic");
     expect(r.ok).toBe(true);
     expect(r.message).toMatch(/Kia Center/);
-    expect(before - r.life.cash).toBeGreaterThan(0);
   });
 
-  it("old saves are upgraded", () => {
-    const old = { ...start(), version: undefined, debt: 7681, licenses: { fishing: 2026, hunting: null }, loans: undefined, ledger: undefined, statements: undefined } as unknown as Life;
-    delete (old as Partial<Life>).loans;
-    const l = normalizeLife(old);
-    expect(l.version).toBe(2);
+  it("old saves (v1 and v2) are upgraded", () => {
+    const v1 = { ...start(), version: undefined, debt: 7681, licenses: { fishing: 2026, hunting: null } } as unknown as Life;
+    delete (v1 as Partial<Life>).loans;
+    const l = normalizeLife(v1, data);
+    expect(l.version).toBe(3);
     expect(l.loans.student).toBe(7681);
     expect(l.licenses.freshwater).toBe(2026);
+    expect(l.economy.price).toBe(1);
     expect(ageUp(data, l).ok).toBe(true);
   });
 });

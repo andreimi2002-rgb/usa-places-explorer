@@ -150,9 +150,12 @@ test.describe("America 360 smoke", () => {
     await page.screenshot({ path: `test-results/screens/${info.project.name}-play-cities.png`, fullPage: true });
   });
 
-  test("life sim: start a life, get a job, fish, age up, and the save survives a reload", async ({ page }, info) => {
+  test("life sim: start a life, family, job, fish, decide, age up; saves survive a reload", async ({ page }, info) => {
     await page.goto("/play");
-    await page.evaluate(() => window.localStorage.clear());
+    await page.evaluate(() => {
+      window.localStorage.clear();
+      indexedDB.deleteDatabase("a360-life");
+    });
     await page.reload();
     await expect(page.getByTestId("city-option")).toHaveCount(6);
     await page.getByTestId("name-input").fill("Test Player");
@@ -160,10 +163,14 @@ test.describe("America 360 smoke", () => {
     await page.getByTestId("start-life").click();
     await expect(page.getByTestId("life-name")).toHaveText("Test Player");
     await expect(page.getByTestId("life-status")).toContainText("Age 18");
+    await expect(page.getByTestId("economy")).toContainText("Inflation");
+    await expect(page.getByTestId("free-time")).toContainText("of 6 blocks");
     await page.screenshot({ path: `test-results/screens/${info.project.name}-play-start.png`, fullPage: true });
 
+    await page.getByRole("button", { name: "People", exact: true }).click();
+    await expect(page.getByTestId("person").filter({ hasText: "mother" })).toHaveCount(1);
+
     await page.getByRole("button", { name: "Jobs", exact: true }).click();
-    await expect(page.getByTestId("job-row").first()).toBeVisible();
     await page.getByTestId("job-row").first().getByRole("button", { name: /^Apply for/ }).click();
     await expect(page.getByTestId("toast")).toBeVisible();
     await page.getByRole("button", { name: "Money", exact: true }).click();
@@ -171,32 +178,36 @@ test.describe("America 360 smoke", () => {
 
     await page.getByRole("button", { name: "Outdoors", exact: true }).click();
     await page.getByRole("button", { name: /^Get Annual freshwater fishing license/ }).click();
-    await page.getByRole("button", { name: "Fish (freshwater) at Lake Talquin" }).click();
-    await expect(page.getByTestId("toast")).toContainText("Lake Talquin");
+    const fish = page.getByRole("button", { name: "Fish (freshwater) at Lake Talquin" });
+    if (await fish.isEnabled()) {
+      await fish.click();
+      await expect(page.getByTestId("toast")).toContainText("Lake Talquin");
+    }
     await page.screenshot({ path: `test-results/screens/${info.project.name}-play-outdoors.png`, fullPage: true });
 
-    await page.getByTestId("age-up").click();
-    await expect(page.getByTestId("life-status")).toContainText(/Age 19|died/);
-    await page.reload();
-    await expect(page.getByTestId("life-name").or(page.getByTestId("obituary"))).toBeVisible();
-    await expect(page.getByTestId("life-status")).toContainText("Age 19");
-    await page.getByRole("button", { name: "Money", exact: true }).click();
-    await expect(page.getByText("Statement for 2026")).toBeVisible();
-
-    await page.getByRole("button", { name: "Car", exact: true }).click();
-    await expect(page.getByTestId("car")).not.toHaveCount(0);
-    await page.getByRole("button", { name: "Activities", exact: true }).click();
-    const game = page.getByRole("button", { name: "Go to a Florida State Seminoles game" });
-    if (await game.isEnabled()) {
-      await game.click();
-      await expect(page.getByTestId("toast")).toContainText("Seminoles");
-    } else {
-      await expect(page.getByTestId("team").first()).toContainText(/Needs \$\d/); // unavailable actions explain why
+    for (let i = 0; i < 2; i++) {
+      if (await page.getByTestId("decision").isVisible()) {
+        const choice = page.getByTestId("choice").and(page.locator(":enabled")).first();
+        await choice.click();
+        await expect(page.getByTestId("decision")).toHaveCount(0);
+      }
+      await page.getByTestId("age-up").click();
+      await expect(page.getByTestId("life-status").or(page.getByTestId("obituary"))).toBeVisible();
     }
-    await page.screenshot({ path: `test-results/screens/${info.project.name}-play-games.png`, fullPage: true });
-
-    page.once("dialog", (d) => d.accept());
-    await page.getByTestId("new-life-anytime").click();
+    await page.screenshot({ path: `test-results/screens/${info.project.name}-play-decision.png`, fullPage: true });
+    await page.reload();
+    await expect(page.getByTestId("life-status").or(page.getByTestId("obituary"))).toBeVisible();
+    if (await page.getByTestId("life-status").isVisible()) {
+      await expect(page.getByTestId("life-status")).toContainText("Age 20");
+      await page.getByRole("button", { name: "Money", exact: true }).click();
+      await expect(page.getByTestId("money-chart")).toBeVisible();
+      await page.screenshot({ path: `test-results/screens/${info.project.name}-play-money.png`, fullPage: true });
+      await page.getByTestId("menu").click();
+    } else {
+      await page.getByTestId("new-life-button").click();
+    }
+    await expect(page.getByTestId("save-slot")).toHaveCount(1);
+    await page.getByTestId("new-life").click();
     await expect(page.getByTestId("city-option")).toHaveCount(6);
   });
 

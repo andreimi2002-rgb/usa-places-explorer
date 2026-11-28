@@ -87,7 +87,9 @@ Delivered: complete yearly statements that balance to the dollar (tested over fu
 
 ---
 
-## Phase 1 — Foundation (short term)
+## Phase 1 — Foundation (short term) — ✅ done 2026-11-28
+Delivered: engine split into systems (core, economy, career, education, housing, vehicles, leisure, outdoors, health, finance, people, events, life); a real economy (each year after 2026 replays a real year 1971–2023 from FRED and Damodaran: inflation, unemployment, mortgage rates, T-bills, stocks, home prices; prices, wages, rents, tuition and tax brackets move with it; savings earn the real T-bill rate; layoffs and hiring follow unemployment); 34 events with choices as validated data (Zod), outcomes driven by chance and stats, delayed consequences (addiction chain, loans to friends, MLM), recurring costs (pets, gym, passes); NPC family (parents with real local occupations and wages, siblings; aging, illness, death, funeral costs; closeness; spend time, ask for money); free time from work, commute and school hours; IndexedDB save slots with export/import and damaged-save recovery; a money chart (validated palette) and yearly statements with the economy of that year. Not yet: a full time budget in hours per activity (blocks of ~14 h/week for now).
+
 **Why:** everything after this (family, credit, crime, brands) needs these building blocks.
 
 - **Systems architecture:** the engine is split into systems: Money, Career, Education, Housing, Vehicles, Possessions, Health, Mind, Relationships, Law, Leisure, Outdoors, World, Legacy. Each owns its state, its yearly tick, its actions and its events.

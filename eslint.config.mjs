@@ -11,6 +11,7 @@ const config = [
       "America360_Dev_Kit/**",
       "references/**",
       "data/**",
+      "public/vendor/**",
       "playwright-report/**",
       "test-results/**",
       "next-env.d.ts",

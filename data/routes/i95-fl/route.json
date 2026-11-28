@@ -1,0 +1,30 @@
+{
+  "id": "i95-fl",
+  "title": "I-95 Florida",
+  "subtitle": "Miami → Georgia",
+  "chapter": 1,
+  "state": "FL",
+  "stateName": "Florida",
+  "direction": "north",
+  "description": "De la capătul sudic al I-95, în Miami, până la râul St. Marys, la granița cu Georgia.",
+  "osm": {
+    "extract": "north-america/us/florida",
+    "routeTags": { "type": "route", "route": "road", "network": "US:I", "ref": "95" },
+    "stateTag": "FL",
+    "preferRelationDirection": "north"
+  },
+  "placeRadiusMeters": 3000,
+  "maxPlacesPerCategory": 10,
+  "finish": { "name": "St. Marys River — Georgia line", "note": "Aici I-95 traversează râul St. Marys și intră în Georgia. Capitolul Florida e gata." },
+  "stages": [
+    { "id": "miami", "name": "Miami", "towns": [{ "name": "Miami", "stops": 3 }] },
+    { "id": "fort-lauderdale-boca", "name": "Fort Lauderdale → Boca Raton", "towns": [{ "name": "Hollywood" }, { "name": "Fort Lauderdale", "stops": 2 }, { "name": "Pompano Beach" }, { "name": "Deerfield Beach" }, { "name": "Boca Raton" }] },
+    { "id": "west-palm-jupiter", "name": "West Palm Beach → Jupiter", "towns": [{ "name": "Delray Beach" }, { "name": "Boynton Beach" }, { "name": "West Palm Beach", "stops": 2 }, { "name": "Palm Beach Gardens" }, { "name": "Jupiter" }] },
+    { "id": "treasure-coast", "name": "Treasure Coast", "towns": [{ "name": "Port St. Lucie", "stops": 2 }, { "name": "Fort Pierce" }, { "name": "Vero Beach" }] },
+    { "id": "space-coast", "name": "Space Coast", "towns": [{ "name": "Palm Bay" }, { "name": "Melbourne" }, { "name": "Cocoa" }, { "name": "Titusville" }] },
+    { "id": "daytona", "name": "Daytona Beach", "towns": [{ "name": "New Smyrna Beach" }, { "name": "Port Orange" }, { "name": "Daytona Beach" }, { "name": "Ormond Beach" }] },
+    { "id": "st-augustine", "name": "St. Augustine", "towns": [{ "name": "Palm Coast" }, { "name": "St. Augustine", "stops": 2 }] },
+    { "id": "jacksonville", "name": "Jacksonville", "towns": [{ "name": "Jacksonville", "stops": 4 }] },
+    { "id": "yulee-georgia", "name": "Yulee / Fernandina Beach → Georgia line", "towns": [{ "name": "Yulee" }], "finish": true }
+  ]
+}

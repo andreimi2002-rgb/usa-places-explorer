@@ -109,12 +109,19 @@ async function main() {
   }
 
   writeJson(path.join(SEED_DIR, "lifesim", "outdoors.json"), {
-    source: { note: "Species verified by scientific name on Wikidata (CC0); spots located via Wikidata coordinates. Habitats, regions and catch odds are game assumptions. License prices are game estimates until checked against FWC (FWC blocks automated access)." },
+    source: { note: "Species verified by scientific name on Wikidata (CC0); spots located via Wikidata coordinates. Habitats, regions and catch odds are game assumptions. License prices follow the FWC resident price list (entered by hand; FWC blocks automated access)." },
     licenses: {
-      fishingFreshwater: { annualCost: 17, note: "game estimate, verify with FWC" },
-      fishingSaltwater: { annualCost: 17, note: "game estimate, verify with FWC" },
-      hunting: { annualCost: 17, note: "game estimate, verify with FWC" },
-      hunterSafety: { requiredIfBornAfter: 1975, note: "Florida requires hunter safety certification for hunters born on or after June 1, 1975 (verify with FWC)" },
+      note: "Florida resident annual licenses and permits (FWC price list). Residents 65+ and anyone under 16 are exempt from fishing and hunting licenses. A charter boat's license covers its customers. Verify prices yearly at myfwc.com/license.",
+      items: [
+        { id: "freshwater", label: "Annual freshwater fishing license", cost: 17, grants: ["freshwater"] },
+        { id: "saltwater", label: "Annual saltwater fishing license", cost: 17, grants: ["saltwater"] },
+        { id: "shoreline", label: "Resident shoreline saltwater fishing license (from land or a pier only)", cost: 0, grants: ["shoreline"], note: "Free for Florida residents" },
+        { id: "fishCombo", label: "Annual freshwater + saltwater fishing combo", cost: 32.5, grants: ["freshwater", "saltwater"] },
+        { id: "hunting", label: "Annual hunting license", cost: 17, grants: ["hunting"] },
+        { id: "huntFishCombo", label: "Annual hunting + freshwater fishing combo", cost: 32.5, grants: ["hunting", "freshwater"] },
+        { id: "wma", label: "Management area permit (hunting on public lands: WMAs, state and national forests)", cost: 26.5, grants: ["wma"] },
+      ],
+      hunterSafety: { requiredIfBornAfter: 1975, note: "Florida requires hunter safety certification for hunters born on or after June 1, 1975" },
     },
     species,
     spots,

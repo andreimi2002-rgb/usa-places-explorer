@@ -164,12 +164,14 @@ test.describe("America 360 smoke", () => {
 
     await page.getByRole("button", { name: "Jobs", exact: true }).click();
     await expect(page.getByTestId("job-row").first()).toBeVisible();
-    await page.getByTestId("job-row").first().getByRole("button", { name: /Apply/ }).click();
+    await page.getByTestId("job-row").first().getByRole("button", { name: /^Apply for/ }).click();
     await expect(page.getByTestId("toast")).toBeVisible();
+    await page.getByRole("button", { name: "Money", exact: true }).click();
+    await expect(page.getByTestId("statement").first()).toContainText("Cash on December 31");
 
     await page.getByRole("button", { name: "Outdoors", exact: true }).click();
-    await page.getByRole("button", { name: /Buy fishing license/ }).click();
-    await page.getByTestId("spot").filter({ hasText: "Lake Talquin" }).getByRole("button", { name: "Fish" }).click();
+    await page.getByRole("button", { name: /^Get Annual freshwater fishing license/ }).click();
+    await page.getByRole("button", { name: "Fish (freshwater) at Lake Talquin" }).click();
     await expect(page.getByTestId("toast")).toContainText("Lake Talquin");
     await page.screenshot({ path: `test-results/screens/${info.project.name}-play-outdoors.png`, fullPage: true });
 
@@ -178,12 +180,19 @@ test.describe("America 360 smoke", () => {
     await page.reload();
     await expect(page.getByTestId("life-name").or(page.getByTestId("obituary"))).toBeVisible();
     await expect(page.getByTestId("life-status")).toContainText("Age 19");
+    await page.getByRole("button", { name: "Money", exact: true }).click();
+    await expect(page.getByText("Statement for 2026")).toBeVisible();
 
     await page.getByRole("button", { name: "Car", exact: true }).click();
     await expect(page.getByTestId("car")).not.toHaveCount(0);
     await page.getByRole("button", { name: "Activities", exact: true }).click();
-    await page.getByTestId("team").filter({ hasText: "Florida State Seminoles" }).first().getByRole("button", { name: "Go" }).click();
-    await expect(page.getByTestId("toast")).toContainText("Seminoles");
+    const game = page.getByRole("button", { name: "Go to a Florida State Seminoles game" });
+    if (await game.isEnabled()) {
+      await game.click();
+      await expect(page.getByTestId("toast")).toContainText("Seminoles");
+    } else {
+      await expect(page.getByTestId("team").first()).toContainText(/Needs \$\d/); // unavailable actions explain why
+    }
     await page.screenshot({ path: `test-results/screens/${info.project.name}-play-games.png`, fullPage: true });
 
     page.once("dialog", (d) => d.accept());

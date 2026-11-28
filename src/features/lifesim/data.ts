@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { TaxTable } from "./engine/tax";
-import type { CarClass, EducationLevel, GameActivity, GameCar, GameData, GameEmployer, GameMetro, GameSpecies, GameSpot, GameTeam } from "./engine/types";
+import type { CarClass, Distance, EducationLevel, GameActivity, GameCar, GameData, GameEmployer, GameLicense, GameMetro, GameSpecies, GameTeam, Habitat, Region } from "./engine/types";
 import { commonsThumb } from "@/lib/media";
 
 /** Server-only loaders for the life sim data snapshots (seed/lifesim/*.json). */
@@ -54,10 +54,13 @@ export function sharedOccupations(w: WagesFile): { soc: string; title: string; e
 type EducationFile = { occupations: Record<string, { title: string; education: string; experience: string }> };
 type RentsFile = { metros: Record<string, { monthly: GameMetro["rent"] }> };
 type LifeTableFile = { ages: { age: number; male: { q: number }; female: { q: number } }[] };
-type ActivityRec = GameActivity & { prominence: number; distanceKm?: number | Record<string, number> };
-type ActivitiesFile = { local: Record<string, ActivityRec[]>; statewide: (ActivityRec & { distanceKm: Record<string, number> })[] };
-type OutdoorsFile = { licenses: { fishingFreshwater: { annualCost: number }; hunting: { annualCost: number }; hunterSafety: { requiredIfBornAfter: number } }; species: GameSpecies[]; spots: (GameSpot & { metro: string })[] };
-
+type ActivityRec = Omit<GameActivity, "distance"> & { prominence: number };
+type ActivitiesFile = { local: Record<string, (ActivityRec & { distanceKm: number | null })[]>; statewide: (ActivityRec & { distanceKm: Record<string, number> })[] };
+type OutdoorsFile = {
+  licenses: { items: GameLicense[]; hunterSafety: { requiredIfBornAfter: number } };
+  species: GameSpecies[];
+  spots: { metro: string; name: string; habitats: Habitat[]; region: Region; distanceKm: number | null }[];
+};
 type LocalFile = { employers: Record<string, GameEmployer[]>; teams: Record<string, GameTeam[]>; cars: GameCar[]; carRunningCosts: Record<CarClass, { insurance: number; fuel: number }> };
 
 const EDU: Record<string, EducationLevel> = {
@@ -76,9 +79,19 @@ const COST_INDEX: Record<string, number> = { jacksonville: 0.97, orlando: 1.0, m
 const JOBS_PER_METRO = 240;
 const TRIPS = 14;
 
-const thumb = (a: ActivityRec): GameActivity => ({
+/**
+ * Straight-line distance (computed from coordinates) plus an ESTIMATED road distance and drive time:
+ * roads are ~1.3× the straight line; average speed ~40 km/h in town, ~75 km/h on highways.
+ */
+export function distanceFrom(straightKm: number): Distance {
+  const roadKm = Math.round(straightKm * 1.3);
+  const speed = roadKm < 25 ? 40 : 75;
+  return { straightKm, roadKm, driveMin: Math.max(5, Math.round((roadKm / speed) * 60)) };
+}
+
+const toActivity = (a: ActivityRec, straightKm: number | null): GameActivity => ({
   slug: a.slug, name: a.name, kind: a.kind, category: a.category, image: a.image ? commonsThumb(a.image, 330) : null,
-  blurb: a.blurb, effects: a.effects, costBand: a.costBand,
+  summary: a.summary, place: a.place, effects: a.effects, costBand: a.costBand, distance: distanceFrom(straightKm ?? 10),
 });
 
 export function buildGameData(): GameData {
@@ -103,16 +116,18 @@ export function buildGameData(): GameData {
         experienceYears: EXPERIENCE[edu[o.soc]!.experience] ?? 0,
       }));
     const trips = acts.statewide
-      .map((t) => ({ ...thumb(t), distanceKm: t.distanceKm[gm.slug] }))
-      .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
+      .map((t) => ({ ...toActivity(t, t.distanceKm[gm.slug] ?? null), kind: "trip" as const }))
+      .sort((a, b) => a.distance.straightKm - b.distance.straightKm)
       .slice(0, TRIPS);
     return {
       slug: gm.slug, name: gm.name, tagline: gm.tagline, jobs,
       rent: rents[gm.slug]!.monthly,
       hurricaneAnnualProbability: hur.metros[gm.slug]!.annualProbability,
-      activities: (acts.local[gm.slug] ?? []).map(thumb),
+      activities: (acts.local[gm.slug] ?? []).map((a) => toActivity(a, a.distanceKm)),
       trips,
-      spots: out.spots.filter((s) => s.metro === gm.slug).map((s) => ({ name: s.name, habitats: s.habitats, region: s.region, distanceKm: s.distanceKm })),
+      spots: out.spots
+        .filter((s) => s.metro === gm.slug)
+        .map((s) => ({ name: s.name, habitats: s.habitats, region: s.region, distance: s.distanceKm === null ? null : distanceFrom(s.distanceKm), publicHuntingLand: s.habitats.includes("hunting") })),
       costIndex: COST_INDEX[gm.slug] ?? 1,
       employers: local.employers[gm.slug] ?? [],
       teams: local.teams[gm.slug] ?? [],
@@ -121,12 +136,13 @@ export function buildGameData(): GameData {
 
   const taxes = loadTaxes();
   return {
-    version: "0.1",
+    version: "0.2",
     metros,
     lifeTable: { male: lt.map((r) => r.male.q), female: lt.map((r) => r.female.q) },
     taxes,
     species: out.species.map((s) => ({ sci: s.sci, common: s.common, mode: s.mode, habitats: s.habitats, regions: s.regions, rarity: s.rarity, note: s.note, wikipedia: s.wikipedia })),
-    licenses: { fishing: out.licenses.fishingFreshwater.annualCost, hunting: out.licenses.hunting.annualCost, hunterSafetyBornAfter: out.licenses.hunterSafety.requiredIfBornAfter },
+    licenses: out.licenses.items,
+    hunterSafetyBornAfter: out.licenses.hunterSafety.requiredIfBornAfter,
     cars: local.cars,
     carRunningCosts: local.carRunningCosts,
     sources: [
@@ -136,6 +152,7 @@ export function buildGameData(): GameData {
       { label: "Taxes: IRS tax year 2026", url: taxes.federalIncomeTax.source.url },
       { label: "Mortality: SSA period life table 2023", url: "https://www.ssa.gov/oact/STATS/table4c6.html" },
       { label: "Hurricanes: NOAA HURDAT2 1950–2025", url: hur.source.url },
+      { label: "Fishing and hunting licenses: FWC", url: "https://myfwc.com/license/" },
       { label: "Places and species: Wikidata", url: "https://www.wikidata.org/" },
     ],
   };

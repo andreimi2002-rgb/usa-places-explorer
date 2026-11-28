@@ -35,7 +35,10 @@ Each phase is delivered on the PR #17 deploy preview (no production deploys unle
 
 ---
 
-## Phase 0.5 — Fixes and trust (short term)
+## Phase 0.5 — Fixes and trust (short term) — ✅ done 2026-11-28
+Delivered: complete yearly statements that balance to the dollar (tested over full lives), next-year forecast, pay/rent/car from the start month, split loans (student 6.39% federal rate, credit cards, car) with total debt in the header, repayment policy, deposits returned on move-out, unavoidable bills go on a credit card (cash never negative), move-in and relocation checks with temporary housing (extended-stay motel, a friend's couch), FWC licenses (freshwater, saltwater, free shoreline, combos, WMA permit; under-16/65+ exempt; charters cover customers), 14 credential pathways (police academy at 18 → sworn at 19, CNA/LPN/RN with NCLEX, EMT/paramedic, firefighter, CDL with 21+ for interstate, cosmetology, real estate, teaching, the Bar), merged duplicate destinations, sentence-aware summaries, current venue names, real municipalities, estimated road distance/time with travel by car, bus, Uber or rental car, costs and reasons on every button, and a phone layout without horizontal scrolling. Lower costs while living with parents (they cover food and rides).
+
+
 **Why first:** players must trust the numbers before we add more of them. All items below were confirmed in the code after the play-test.
 
 **Money correctness:**
